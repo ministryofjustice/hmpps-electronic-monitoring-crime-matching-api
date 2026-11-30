@@ -21,6 +21,14 @@ class DocumentPageCountUpdaterTest {
       "file:/System/Library/Fonts/Supplemental/Arial.ttf",
       "file:/System/Library/Fonts/Supplemental/Arial%20Bold%20Italic.ttf",
       "file:/C:/Windows/Fonts/arialbd.ttf",
+      "file:/System/Library/Fonts/Supplemental/Arial%20Narrow.ttf",
+      "file:/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf",
+      "file:/System/Library/Fonts/Supplemental/Arial%20Narrow%20Bold%20Italic.ttf",
+      "file:/Library/Fonts/ArialNarrow-Italic.ttf",
+      "file:/C:/Windows/Fonts/arialn.ttf",
+      "file:/C:/Windows/Fonts/arialnb.ttf",
+      "file:/C:/Windows/Fonts/arialni.ttf",
+      "file:/C:/Windows/Fonts/arialnbi.ttf",
       "file:/usr/share/fonts/truetype/carlito/Carlito-BoldItalic.ttf",
       "file:/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
       "file:/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
@@ -36,7 +44,7 @@ class DocumentPageCountUpdaterTest {
   @ValueSource(
     strings = [
       "file:/System/Library/Fonts/Supplemental/Arial%20Unicode.ttf",
-      "file:/System/Library/Fonts/Supplemental/Arial%20Narrow.ttf",
+      "file:/System/Library/Fonts/Supplemental/Arial%20Black.ttf",
       "file:/System/Library/Fonts/Apple%20Color%20Emoji.ttc",
       "file:/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
       "file:/Library/Fonts/Calibri/Unrelated.ttf",

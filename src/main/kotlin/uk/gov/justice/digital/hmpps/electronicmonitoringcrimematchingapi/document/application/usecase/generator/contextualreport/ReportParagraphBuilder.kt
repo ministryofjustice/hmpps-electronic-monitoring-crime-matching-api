@@ -6,7 +6,10 @@ import org.docx4j.wml.HpsMeasure
 import org.docx4j.wml.JcEnumeration
 import org.docx4j.wml.P
 
-class ReportParagraphBuilder {
+class ReportParagraphBuilder(
+  private val keepWordsTogether: Boolean = false,
+  private val font: String? = null,
+) {
   private val factory = Context.getWmlObjectFactory()
 
   fun create(
@@ -24,6 +27,12 @@ class ReportParagraphBuilder {
     // RPr = Run Properties
     return factory.createP().apply {
       pPr = factory.createPPr().apply {
+        if (keepWordsTogether) {
+          // Word's wordWrap=false allows mid-word breaks; true keeps words together.
+          wordWrap = BooleanDefaultTrue()
+          suppressAutoHyphens = BooleanDefaultTrue()
+        }
+
         jc = factory.createJc().apply {
           `val` = if (centred) JcEnumeration.CENTER else JcEnumeration.LEFT
         }
@@ -37,6 +46,14 @@ class ReportParagraphBuilder {
       content.add(
         factory.createR().apply {
           rPr = factory.createRPr().apply {
+            font?.let {
+              rFonts = factory.createRFonts().apply {
+                ascii = it
+                hAnsi = it
+                eastAsia = it
+                cs = it
+              }
+            }
             if (bold) {
               b = BooleanDefaultTrue()
             }

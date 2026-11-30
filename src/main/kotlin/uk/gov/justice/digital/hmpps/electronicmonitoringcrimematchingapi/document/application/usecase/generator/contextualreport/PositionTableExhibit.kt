@@ -1,7 +1,6 @@
 package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
-import org.docx4j.wml.STVerticalJc
 import org.docx4j.wml.Tbl
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.GnssGap
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.Position
@@ -14,7 +13,7 @@ class PositionTableExhibit(
   private val gaps: Map<Int, GnssGap> = emptyMap(),
 ) {
   private val tableBuilder = ReportTableBuilder()
-  private val paragraphBuilder = ReportParagraphBuilder()
+  private val paragraphBuilder = ReportParagraphBuilder(keepWordsTogether = true, font = config.exhibitTableFont)
 
   private val columns = listOf(
     mapOf(
@@ -48,13 +47,14 @@ class PositionTableExhibit(
   )
 
   private val nestedTablePadding = 100L
+  private val positionCellPaddingHorizontal = 20L // 1pt leaves room for whole words at Arial Narrow 10.5.
 
   fun addTo(document: WordprocessingMLPackage) {
     val table = tableBuilder.create(width = config.contentWidth)
 
     tableBuilder.addHeader(
       table = table,
-      content = listOf(paragraphBuilder.create(header, fontSize = config.exhibitTableFontSize)),
+      content = listOf(paragraphBuilder.create(header, centred = true, fontSize = config.exhibitTableFontSize)),
       columns = 1,
     )
 
@@ -63,7 +63,7 @@ class PositionTableExhibit(
       cells = listOf(
         listOf(
           createPositionTable(),
-          paragraphBuilder.create("", fontSize = config.exhibitTableFontSize),
+          paragraphBuilder.create("", centred = true, fontSize = config.exhibitTableFontSize),
         ),
       ),
       cellPaddingVertical = nestedTablePadding,
@@ -76,13 +76,13 @@ class PositionTableExhibit(
   private fun createPositionTable(): Tbl {
     val tableWidth = config.contentWidth - nestedTablePadding * 2
     val columnWidth = tableWidth / columns.size
-    // Transfer 12pt from Speed to Confidence Circle to keep "CONFIDENCE" on one line.
+    // Transfer 10pt from Speed to Confidence Circle to keep "CONFIDENCE" on one line.
     val columnWidths = listOf(
       columnWidth,
       columnWidth,
       columnWidth,
-      columnWidth + 240,
-      columnWidth - 240,
+      columnWidth + 200,
+      columnWidth - 200,
       columnWidth,
       tableWidth - columnWidth * (columns.size - 1),
     )
@@ -107,7 +107,7 @@ class PositionTableExhibit(
           )
         },
         backgroundColour = "62B3F5",
-        verticalAlign = STVerticalJc.TOP,
+        cellPaddingHorizontal = positionCellPaddingHorizontal,
       )
     }
 
@@ -125,7 +125,7 @@ class PositionTableExhibit(
         )
       },
       backgroundColour = "306DBF",
-      verticalAlign = STVerticalJc.TOP,
+      cellPaddingHorizontal = positionCellPaddingHorizontal,
     )
 
     positions.forEachIndexed { index, position ->
@@ -146,10 +146,12 @@ class PositionTableExhibit(
           listOf(
             paragraphBuilder.create(
               value,
+              centred = true,
               fontSize = config.exhibitTableFontSize,
             ),
           )
         },
+        cellPaddingHorizontal = positionCellPaddingHorizontal,
       )
     }
     gaps[positions.size]?.let { addGapRow(table, it) }
@@ -172,6 +174,7 @@ class PositionTableExhibit(
         ),
       ),
       columnSpan = columns.size,
+      cellPaddingHorizontal = positionCellPaddingHorizontal,
     )
   }
 }

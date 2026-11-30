@@ -14,7 +14,7 @@ class DocumentPageCountUpdater {
     init {
       // Filter font-file URIs before the mapper loads them; avoid large, unrelated system fonts.
       PhysicalFonts.setRegex(
-        "(?i).*/(?:calibri|carlito|arial|liberationsans|dejavusans)" +
+        "(?i).*/(?:calibri|carlito|arial(?:(?:[- ]|%20)*narrow|n)?|liberationsans|dejavusans)" +
           "(?:(?:[- ]|%20)*(?:regular|bolditalic|boldoblique|bold|italic|oblique|light|bd|bi|li|b|i|z|l))*\\.(?:ttf|otf)",
       )
     }
