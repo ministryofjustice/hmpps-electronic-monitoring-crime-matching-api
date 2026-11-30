@@ -74,22 +74,9 @@ class PositionTableExhibit(
   }
 
   private fun createPositionTable(): Tbl {
-    val tableWidth = config.contentWidth - nestedTablePadding * 2
-    val columnWidth = tableWidth / columns.size
-    // Transfer 10pt from Speed to Confidence Circle to keep "CONFIDENCE" on one line.
-    val columnWidths = listOf(
-      columnWidth,
-      columnWidth,
-      columnWidth,
-      columnWidth + 200,
-      columnWidth - 200,
-      columnWidth,
-      tableWidth - columnWidth * (columns.size - 1),
-    )
     val table = tableBuilder.create(
-      width = tableWidth,
+      width = config.contentWidth - nestedTablePadding * 2,
       columns = columns.size,
-      columnWidths = columnWidths,
     )
 
     if (includeDescriptions) {

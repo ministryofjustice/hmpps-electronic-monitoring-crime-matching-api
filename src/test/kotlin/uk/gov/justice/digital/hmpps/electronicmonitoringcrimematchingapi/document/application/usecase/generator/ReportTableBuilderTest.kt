@@ -24,24 +24,23 @@ class ReportTableBuilderTest {
   }
 
   @Test
-  fun `it should use the grid widths for cells spanning unequal columns`() {
-    val table = builder.create(columns = 4, width = 10000, columnWidths = listOf(1000, 2000, 3000, 4000))
-    builder.addRow(table, cells = List(4) { emptyList() })
-    builder.addRow(table, cells = List(2) { emptyList() }, columnSpan = 2)
-    builder.addRow(table, cells = listOf(emptyList()), columnSpan = 4)
+  fun `it should preserve the full merged row width when equal column widths are rounded down`() {
+    val table = builder.create(columns = 7, width = 8826)
+    builder.addRow(table, cells = List(7) { emptyList() })
+    builder.addRow(table, cells = listOf(emptyList()), columnSpan = 7)
 
+    assertThat(table.tblGrid.gridCol.map { it.w.toLong() }).hasSize(7).containsOnly(1260L)
     val rows = table.content.map { XmlUtils.unwrap(it) as Tr }
-    assertThat(rows[0].cellWidths()).containsExactly(1000L, 2000L, 3000L, 4000L)
-    assertThat(rows[1].cellWidths()).containsExactly(3000L, 7000L)
-    assertThat(rows[2].cellWidths()).containsExactly(10000L)
+    assertThat(rows[0].cellWidths()).hasSize(7).containsOnly(1260L)
+    assertThat(rows[1].cellWidths()).containsExactly(8826L)
   }
 
   @Test
-  fun `it should reject invalid column widths`() {
-    listOf(listOf(1000L), listOf(1000L, 1000L), listOf(0L, 3000L), listOf(-1000L, 4000L)).forEach { widths ->
-      assertThatThrownBy { builder.create(columns = 2, width = 3000, columnWidths = widths) }
+  fun `it should reject non-positive column counts`() {
+    listOf(0, -1).forEach { columns ->
+      assertThatThrownBy { builder.create(columns = columns, width = 3000) }
         .isInstanceOf(IllegalArgumentException::class.java)
-        .hasMessage("Column widths must be positive, match the column count and sum to the table width")
+        .hasMessage("Table must have at least one column")
     }
   }
 

@@ -231,14 +231,14 @@ class ContextualReportDocxGeneratorTest {
   }
 
   @Test
-  fun `it should widen Confidence Circle at the expense of Speed in every exhibit table row`() {
+  fun `it should use equal column widths in every explanatory and segment exhibit table row`() {
     listOf(tables[10], tables[13]).forEach { exhibit ->
       val positionTable = exhibit.content.unwrapped<Tr>().last()
         .content.unwrapped<Tc>().single().content.unwrapped<Tbl>().single()
       val columnWidths = positionTable.tblGrid.gridCol.map { it.w.toLong() }
 
-      assertThat(columnWidths).containsExactly(1260L, 1260L, 1260L, 1460L, 1060L, 1260L, 1266L)
-      assertThat(columnWidths.sum()).isEqualTo(positionTable.tblPr.tblW.w.toLong())
+      assertThat(columnWidths).hasSize(7).containsOnly(1260L)
+      assertThat(positionTable.tblPr.tblW.w.toLong()).isEqualTo(8826L)
 
       positionTable.content.unwrapped<Tr>().forEach { row ->
         val cells = row.content.unwrapped<Tc>()
@@ -789,14 +789,17 @@ class ContextualReportDocxGeneratorTest {
     fun unwrapTableRows(table: Tbl): List<String> {
       val contentCell = table.content.unwrapped<Tr>().last().content.unwrapped<Tc>().single()
       val positionTable = contentCell.content.unwrapped<Tbl>().single()
+      assertThat(positionTable.tblGrid.gridCol.map { it.w.toLong() }).hasSize(7).containsOnly(1260L)
       return positionTable.content.unwrapped<Tr>().drop(1).map { row ->
         val cells = row.content.unwrapped<Tc>()
         if (cells.size == 1) {
           val gapCell = cells.single()
           assertThat(gapCell.tcPr.gridSpan.`val`).isEqualTo(7.toBigInteger())
+          assertThat(gapCell.tcPr.tcW.w).isEqualTo(positionTable.tblPr.tblW.w)
           assertThat(gapCell.content.unwrapped<P>().single().pPr.jc.`val`).isEqualTo(JcEnumeration.CENTER)
         } else {
           assertThat(cells).hasSize(7)
+          assertThat(cells.map { it.tcPr.tcW.w.toLong() }).containsOnly(1260L)
         }
         cells.last().text() // Either the gap notice or the recorded sequence number.
       }
