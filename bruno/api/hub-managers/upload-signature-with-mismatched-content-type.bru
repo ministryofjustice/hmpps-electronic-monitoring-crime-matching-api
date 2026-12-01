@@ -1,0 +1,24 @@
+meta {
+  name: Reject signature with mismatched content type
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/hub-managers/{{hubManagerId}}/signature
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:multipart-form {
+  signature: @file(../src/main/resources/contextualreport/explanatory-map.jpg) @contentType(image/png)
+}
+
+assert {
+  res.status: eq 400
+  res.body.developerMessage: eq "Signature image is image/jpeg but was declared as image/png"
+}
