@@ -144,6 +144,21 @@ class ContextualReportDocxGeneratorTest {
   }
 
   @Test
+  fun `it should give every drawing in a signed report a unique docPr ID`() {
+    val ids = ZipInputStream(result.content.inputStream()).use { zip ->
+      generateSequence { zip.nextEntry }
+        .filter { it.name.endsWith(".xml") }
+        .flatMap {
+          val part = XmlUtils.getNewDocumentBuilder().parse(zip.readBytes().inputStream())
+          XmlUtils.xpath(part, "//wp:docPr/@id").map { it.nodeValue.toLong() }
+        }
+        .toList()
+    }
+
+    assertThat(ids).describedAs("drawing IDs for two signatures and three maps").hasSize(5).doesNotHaveDuplicates()
+  }
+
+  @Test
   fun `it should use Arial 11 for report text`() {
     val normalStyle = document.mainDocumentPart.styleDefinitionsPart.getStyleById("Normal")
 

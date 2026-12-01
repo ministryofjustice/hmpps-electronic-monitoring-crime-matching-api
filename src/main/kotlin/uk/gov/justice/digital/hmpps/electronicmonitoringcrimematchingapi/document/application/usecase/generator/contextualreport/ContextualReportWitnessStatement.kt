@@ -1,8 +1,6 @@
 package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport
 
-import org.docx4j.jaxb.Context
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
-import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.DocumentPageCountUpdater
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.ContextualReportRequestParameters
 import java.time.Instant
@@ -13,7 +11,6 @@ class ContextualReportWitnessStatement(
   private val config: ContextualReportConfig,
   private val exhibits: List<String>,
 ) {
-  private val factory = Context.getWmlObjectFactory()
   private val listBuilder = ReportListBuilder()
   private val paragraphBuilder = ReportParagraphBuilder()
   private val tableBuilder = ReportTableBuilder()
@@ -149,25 +146,9 @@ class ContextualReportWitnessStatement(
     add(paragraphBuilder.create("Signature:", spacingAfter = 120))
 
     parameters.authorisingManager.signatureImage?.let { image ->
-      val imagePart = BinaryPartAbstractImage.createImagePart(document, image)
-      val inline = imagePart.createImageInline(
-        "witness-signature",
-        "Witness signature",
-        1,
-        2,
-        false,
-      )
-      val drawing = factory.createDrawing().apply {
-        anchorOrInline.add(inline)
-      }
-
       add(
         paragraphBuilder.create("").apply {
-          content.add(
-            factory.createR().apply {
-              content.add(drawing)
-            },
-          )
+          content.add(document.createImageRun(image, "witness-signature", "Witness signature"))
         },
       )
     }
