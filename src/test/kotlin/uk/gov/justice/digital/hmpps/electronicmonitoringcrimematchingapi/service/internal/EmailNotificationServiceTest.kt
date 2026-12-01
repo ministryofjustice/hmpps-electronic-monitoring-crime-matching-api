@@ -25,6 +25,7 @@ import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.ActiveProfiles
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.config.notify.NotifyProperties
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.helper.createCsvRow
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.helpers.EmailData
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.EmailIngestionOutcome
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.NotifyEmailRequest
@@ -210,6 +211,7 @@ class EmailNotificationServiceTest {
         policeForce = PoliceForce.METROPOLITAN,
         emailData = emailData,
         errors = errors,
+        failedRecords = errors.map { createCsvRow(crimeTypeId = it.value.orEmpty()).split(",") },
         ingestionStatus = IngestionStatus.PARTIAL,
         recordCount = 10,
       )
@@ -293,6 +295,7 @@ class EmailNotificationServiceTest {
         policeForce = PoliceForce.METROPOLITAN,
         emailData = emailData,
         errors = errors,
+        failedRecords = errors.map { createCsvRow(crimeTypeId = it.value.orEmpty()).split(",") },
         ingestionStatus = IngestionStatus.PARTIAL,
         recordCount = 10,
       )
@@ -376,6 +379,7 @@ class EmailNotificationServiceTest {
         policeForce = PoliceForce.METROPOLITAN,
         emailData = emailData,
         errors = errors,
+        failedRecords = errors.map { createCsvRow(crimeTypeId = it.value.orEmpty()).split(",") },
         ingestionStatus = IngestionStatus.ERROR,
         recordCount = 10,
       )
@@ -441,6 +445,7 @@ class EmailNotificationServiceTest {
         policeForce = PoliceForce.METROPOLITAN,
         emailData = emailData,
         errors = errors,
+        failedRecords = errors.map { createCsvRow(crimeTypeId = it.value.orEmpty()).split(",") },
         ingestionStatus = IngestionStatus.ERROR,
         recordCount = 1,
       )

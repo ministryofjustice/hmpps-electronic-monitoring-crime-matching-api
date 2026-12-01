@@ -2,6 +2,8 @@ package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.servic
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.transaction.Transactional
+import org.apache.commons.csv.CSVFormat
+import org.apache.commons.csv.CSVPrinter
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -56,6 +58,7 @@ class EmailNotificationService(
           policeForce = payloadEvent.policeForce,
           errorType = payloadEvent.errorType,
           records = payloadEvent.records,
+          failedRecords = payloadEvent.failedRecords,
           errors = payloadEvent.errors,
           recordCount = payloadEvent.recordCount,
         )
@@ -148,6 +151,7 @@ class EmailNotificationService(
           policeForce = if (ingestionOutcome.policeForce == PoliceForce.UNKNOWN) ingestionOutcome.policeForce.label else ingestionOutcome.policeForce.name,
           errorType = ingestionOutcome.errorType,
           records = ingestionOutcome.records,
+          failedRecords = ingestionOutcome.failedRecords,
           errors = ingestionOutcome.errors,
           recordCount = ingestionOutcome.recordCount,
         ),
@@ -238,12 +242,9 @@ class EmailNotificationService(
     } + truncationSuffix
   }
 
-  private fun buildErrorCsv(errors: List<EmailAttachmentIngestionError>): ByteArray = buildString {
-    appendLine("Reference,Status,Error,Action Required")
-    errors.forEach { error ->
-      appendLine(
-        "${error.crimeReference ?: ""},Failed, ${error.errorType.message},${error.errorType.requiredAction}",
-      )
+  private fun buildFailedRecordsCsv(failedRecords: List<List<String>>): ByteArray = buildString {
+    CSVPrinter(this, CSVFormat.DEFAULT).use { printer ->
+      failedRecords.forEach { printer.printRecord(it) }
     }
   }.toByteArray(Charsets.UTF_8)
 
@@ -256,6 +257,7 @@ class EmailNotificationService(
     errorType: CrimeBatchEmailIngestionErrorType,
     errors: List<EmailAttachmentIngestionError>,
     records: List<CrimeRecordRequest>,
+    failedRecords: List<List<String>>,
     recordCount: Int = 0,
   ): Map<String, Any> {
     val personalisation = hashMapOf<String, Any>()
@@ -277,7 +279,7 @@ class EmailNotificationService(
         personalisation["totalCount"] = recordCount
         personalisation["successCount"] = records.size
         personalisation["failedCount"] = recordCount - records.size
-        personalisation["linkToFile"] = NotificationClient.prepareUpload(buildErrorCsv(errors), "ingestion_errors.csv")
+        personalisation["linkToFile"] = NotificationClient.prepareUpload(buildFailedRecordsCsv(failedRecords), fileName)
       }
       IngestionStatus.UNKNOWN -> {}
     }

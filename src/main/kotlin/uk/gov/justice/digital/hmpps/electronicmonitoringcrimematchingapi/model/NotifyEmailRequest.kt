@@ -41,4 +41,7 @@ data class NotifyEmailRequest(
 
   @JsonProperty("record_count")
   val recordCount: Int,
+
+  @JsonProperty("failed_records")
+  val failedRecords: List<List<String>> = emptyList(),
 )
