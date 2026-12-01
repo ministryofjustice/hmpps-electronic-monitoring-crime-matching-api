@@ -56,12 +56,12 @@ object DocumentRequestParametersFixtures {
     ),
   )
 
-  fun givenRawContextualReportRequestParameters() = mapOf(
+  fun givenRawContextualReportRequestParameters(authorisingManagerFields: Map<String, Any?> = emptyMap()) = mapOf(
     "additionalInformation" to "More information about the request",
     "authorisingManager" to mapOf(
       "name" to "John Smith",
       "occupation" to "AC Hub Manager",
-    ),
+    ) + authorisingManagerFields,
     "crime" to mapOf(
       "batchId" to "AVS20260101",
       "proximityAlertCreatedAt" to "2026-09-01T00:00:00Z",

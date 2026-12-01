@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.SignatureImageFormat
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.CreateHubManagerRequest
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.HubManagerResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.Response
@@ -146,6 +147,7 @@ class HubManagerController(
   @Operation(
     tags = ["Hub Managers"],
     summary = "Update hub manager signature",
+    description = "The signature must be ${SignatureImageFormat.REQUIREMENTS} with a matching multipart content type.",
   )
   @RequestMapping(
     method = [RequestMethod.PUT],

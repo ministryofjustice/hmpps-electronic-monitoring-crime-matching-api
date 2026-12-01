@@ -153,6 +153,24 @@ class DocumentRequestControllerTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `it should return 400 without queuing a report with an invalid signature`() {
+      val body = givenContextualReportRequestBody(
+        givenRawContextualReportRequestParameters(mapOf("signatureImage" to "")),
+      )
+
+      webTestClient.post()
+        .uri("/document-requests")
+        .headers(setAuthorisation(roles = listOf(role)))
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(body)
+        .exchange()
+        .expectStatus().isBadRequest
+        .expectBody().jsonPath("$.developerMessage").value<String> { assertThat(it).contains("authorisingManager.signatureImage") }
+
+      assertThat(repository.count()).isZero()
+    }
+
+    @Test
     fun `it should reject a contextual report with an empty individual position segment`() {
       val body = givenContextualReportRequestBody(
         givenRawContextualReportRequestParameters() + mapOf("positionSegments" to listOf(emptyList<Any>())),
@@ -215,11 +233,12 @@ class DocumentRequestControllerTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `it should retrieve an existing document request`() {
-      // Given an existing document request
+    fun `it should retrieve an existing document request even if its signature predates validation`() {
       val id = UUID.randomUUID()
 
-      repository.save(givenDocumentRequestEntity(id))
+      repository.save(
+        givenDocumentRequestEntity(id, parameters = givenRawContextualReportRequestParameters(mapOf("signatureImage" to ""))),
+      )
 
       // When the request is retrieved
       val response = webTestClient.get()
@@ -568,11 +587,12 @@ class DocumentRequestControllerTest : IntegrationTestBase() {
     claimedAt: Instant? = Instant.parse("2026-10-08T13:00:00Z"),
     attempts: Int = 0,
     lastError: String? = null,
+    parameters: Map<String, Any> = givenRawContextualReportRequestParameters(),
   ): DocumentRequestEntity = DocumentRequestEntity(
     id = id,
     type = DocumentType.CONTEXTUAL_REPORT,
     status = DocumentRequestStatus.PENDING,
-    parameters = givenRawContextualReportRequestParameters(),
+    parameters = parameters,
     createdBy = "test",
     createdAt = createdAt,
     artefactReference = artefactReference,

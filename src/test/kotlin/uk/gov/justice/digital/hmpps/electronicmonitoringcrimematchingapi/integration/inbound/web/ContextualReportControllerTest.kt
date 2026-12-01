@@ -16,6 +16,7 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.adapter
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.application.dto.CreateContextualReportResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.DocumentRequestStore
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.ContextualReportRequestParameters
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.fixtures.signatureImage
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.fixtures.createHubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.wiremock.AlgorithmApiExtension
@@ -124,7 +125,7 @@ class ContextualReportControllerTest : IntegrationTestBase() {
       assertThat(request.crimeMatchingResultDeviceWearerId).isEqualTo(deviceWearerId)
       val documentRequest = requireNotNull(documentRequestStore.findById(UUID.fromString(response.documentRequestId)))
       val parameters = documentRequest.parameters as ContextualReportRequestParameters
-      assertThat(parameters.authorisingManager.signatureImage).isEqualTo("fake-signature-image".toByteArray())
+      assertThat(parameters.authorisingManager.signatureImage).isEqualTo(signatureImage())
 
       // And the algorithm API should be called with the correct parameters
       algorithmApi.verify(

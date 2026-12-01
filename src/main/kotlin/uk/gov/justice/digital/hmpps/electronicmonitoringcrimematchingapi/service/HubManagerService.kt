@@ -2,9 +2,9 @@ package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.servic
 
 import jakarta.persistence.EntityNotFoundException
 import jakarta.validation.ValidationException
-import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.SignatureImageFormat
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.CreateHubManagerRequest
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.entity.HubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.HubManagerRepository
@@ -34,14 +34,20 @@ class HubManagerService(
   }
 
   fun updateHubManagerSignature(id: UUID, file: MultipartFile): HubManager {
-    if (file.contentType !in listOf(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)) {
+    if (SignatureImageFormat.entries.none { it.contentType == file.contentType }) {
       throw ValidationException("Invalid file type ${file.contentType}")
     }
 
     val manager = getHubManager(id)
+    val bytes = file.bytes
+    val format = SignatureImageFormat.fromContent(bytes)
+      ?: throw ValidationException("Signature must be ${SignatureImageFormat.REQUIREMENTS}")
+    if (format.contentType != file.contentType) {
+      throw ValidationException("Signature content does not match the declared file type ${file.contentType}")
+    }
 
-    manager.signatureImage = file.bytes
-    manager.signatureImageContentType = file.contentType
+    manager.signatureImage = bytes
+    manager.signatureImageContentType = format.contentType
 
     return repository.save(manager)
   }
