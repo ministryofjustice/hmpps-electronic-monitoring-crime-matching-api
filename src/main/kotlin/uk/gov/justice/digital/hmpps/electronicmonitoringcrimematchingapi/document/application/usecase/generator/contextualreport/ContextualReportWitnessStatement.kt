@@ -14,6 +14,7 @@ class ContextualReportWitnessStatement(
   private val listBuilder = ReportListBuilder()
   private val paragraphBuilder = ReportParagraphBuilder()
   private val tableBuilder = ReportTableBuilder()
+  private val signatureBounds = ImageBounds(maxWidthMm = 60, maxHeightMm = 20)
 
   private val title = "WITNESS STATEMENT"
   private val subtitle =
@@ -148,7 +149,7 @@ class ContextualReportWitnessStatement(
     parameters.authorisingManager.signatureImage?.let { image ->
       add(
         paragraphBuilder.create("").apply {
-          content.add(document.createImageRun(image, "witness-signature", "Witness signature"))
+          content.add(document.createImageRun(image, "witness-signature", "Witness signature", signatureBounds))
         },
       )
     }
