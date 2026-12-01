@@ -46,39 +46,23 @@ class PositionTableExhibit(
     ),
   )
 
-  private val nestedTablePadding = 100L
   private val positionCellPaddingHorizontal = 20L // 1pt leaves room for whole words at Arial Narrow 10.5.
 
   fun addTo(document: WordprocessingMLPackage) {
-    val table = tableBuilder.create(width = config.contentWidth)
+    val table = tableBuilder.create(width = config.contentWidth, columns = columns.size)
 
     tableBuilder.addHeader(
       table = table,
       content = listOf(paragraphBuilder.create(header, centred = true, fontSize = config.exhibitTableFontSize)),
-      columns = 1,
+      columns = columns.size,
     )
 
-    tableBuilder.addRow(
-      table = table,
-      cells = listOf(
-        listOf(
-          createPositionTable(),
-          paragraphBuilder.create("", centred = true, fontSize = config.exhibitTableFontSize),
-        ),
-      ),
-      cellPaddingVertical = nestedTablePadding,
-      cellPaddingHorizontal = nestedTablePadding,
-    )
+    addPositionRows(table)
 
     document.mainDocumentPart.addObject(table)
   }
 
-  private fun createPositionTable(): Tbl {
-    val table = tableBuilder.create(
-      width = config.contentWidth - nestedTablePadding * 2,
-      columns = columns.size,
-    )
-
+  private fun addPositionRows(table: Tbl) {
     if (includeDescriptions) {
       tableBuilder.addRow(
         table = table,
@@ -142,8 +126,6 @@ class PositionTableExhibit(
       )
     }
     gaps[positions.size]?.let { addGapRow(table, it) }
-
-    return table
   }
 
   private fun addGapRow(table: Tbl, gap: GnssGap) {
