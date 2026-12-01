@@ -19,7 +19,7 @@ generic-service:
     MFA_REQUIRED: "false"
     DATASTORE_DATABASE: "acquisitive_crime"
     FLIPT_URL: "https://feature-toggles.hmpps.service.justice.gov.uk"
-    NOTIFY_API_ENABLED: "false"
+    NOTIFY_API_ENABLED: "true"
     DOCUMENT_MANAGEMENT_API_URL: "https://document-api.hmpps.service.justice.gov.uk"
     ALGORITHM_API_URL: "https://electronic-monitoring-crime-matching-algorithm.hmpps.service.justice.gov.uk"
     MAP_IMAGE_SERVICE_API_URL: "https://hmpps-em-map-image-service.hmpps.service.justice.gov.uk"
