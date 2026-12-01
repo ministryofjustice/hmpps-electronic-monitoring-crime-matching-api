@@ -26,7 +26,6 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.documen
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.GetDocumentRequest
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.GetDocumentRequestArtefact
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.ListDocumentRequests
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.SignatureImageFormat
 import java.util.UUID
 
 @RestController
@@ -45,8 +44,7 @@ class DocumentRequestController(
   @PostMapping
   @Operation(
     summary = "Create a document request",
-    description = "Submit a request to generate a document. If supplied, authorisingManager.signatureImage must be " +
-      "${SignatureImageFormat.REQUIREMENTS}, encoded as Base64.",
+    description = "Submit a request to generate a document.",
   )
   @ApiResponse(
     responseCode = "202",

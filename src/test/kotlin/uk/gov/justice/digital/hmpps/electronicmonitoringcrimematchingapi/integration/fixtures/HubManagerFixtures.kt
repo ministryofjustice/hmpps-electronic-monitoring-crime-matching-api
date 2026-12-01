@@ -1,6 +1,5 @@
 package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.fixtures
 
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.fixtures.signatureImage
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.entity.HubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.HubManagerRepository
 import java.util.UUID
@@ -14,7 +13,7 @@ fun HubManagerRepository.createHubManager(
   val manager = HubManager(id = UUID.fromString(id), name = name, occupation = occupation)
 
   if (hasSignature) {
-    manager.signatureImage = signatureImage()
+    manager.signatureImage = "fake-signature-image".toByteArray()
     manager.signatureImageContentType = "image/png"
   }
 

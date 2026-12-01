@@ -14,7 +14,6 @@ class ContextualReportWitnessStatement(
   private val listBuilder = ReportListBuilder()
   private val paragraphBuilder = ReportParagraphBuilder()
   private val tableBuilder = ReportTableBuilder()
-  private val signatureBounds = ImageBounds(maxWidthMm = 60, maxHeightMm = 20)
 
   private val title = "WITNESS STATEMENT"
   private val subtitle =
@@ -143,25 +142,21 @@ class ContextualReportWitnessStatement(
     addAll(signature(document))
   }
 
-  private fun signature(document: WordprocessingMLPackage): List<Any> = buildList {
-    add(paragraphBuilder.create("Signature:", spacingAfter = 120))
-
+  private fun signature(document: WordprocessingMLPackage) = listOfNotNull(
+    paragraphBuilder.create("Signature:", spacingAfter = 120),
     parameters.authorisingManager.signatureImage?.let { image ->
-      add(
-        paragraphBuilder.create("").apply {
-          content.add(document.createImageRun(image, "witness-signature", "Witness signature", signatureBounds))
-        },
-      )
-    }
-
-    add(paragraphBuilder.create("Manager's name: ${parameters.authorisingManager.name}", spacingAfter = 120))
-    add(paragraphBuilder.create("Date: ${config.dateFormatter.format(createdAt)}", spacingAfter = 120))
-    add(
-      paragraphBuilder.create(
-        "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)",
-        spacingAfter = 120,
-      ),
-    )
-    add(paragraphBuilder.create("Address: 102 Petty France, Westminster, London, SW1H 9AJ"))
-  }
+      paragraphBuilder.create("").apply {
+        content.add(document.createImageRun(image, "witness-signature", "Witness signature"))
+      }
+    },
+    paragraphBuilder.create("Manager's name: ${parameters.authorisingManager.name}", spacingAfter = 120),
+    paragraphBuilder.create("Date: ${config.dateFormatter.format(createdAt)}", spacingAfter = 120),
+    paragraphBuilder.create(
+      "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)",
+      spacingAfter = 120,
+    ),
+    paragraphBuilder.create(
+      "Address: 102 Petty France, Westminster, London, SW1H 9AJ",
+    ),
+  )
 }

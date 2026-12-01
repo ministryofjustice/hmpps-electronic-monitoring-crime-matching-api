@@ -33,7 +33,7 @@ class DocumentRequestPersistenceMapper(
   fun toDomain(entity: DocumentRequestEntity): DocumentRequest = DocumentRequest.rehydrate(
     id = entity.id,
     type = entity.type,
-    parameters = parser.deserialize(entity.type, entity.parameters),
+    parameters = parser.parse(entity.type, entity.parameters),
     status = entity.status,
     createdBy = entity.createdBy,
     createdAt = entity.createdAt,

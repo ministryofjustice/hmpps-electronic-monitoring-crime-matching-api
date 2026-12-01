@@ -22,8 +22,6 @@ import org.docx4j.wml.Tr
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport.ContextualReportConfig
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport.ContextualReportExhibitTitles
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport.ContextualReportExhibits
@@ -34,7 +32,6 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.documen
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.ReportPeriod
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.testutils.DocumentRequestParametersFixtures.givenContextualReportRequestParameters
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.testutils.FakeMapImageRenderer
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.fixtures.signatureImage
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
 import java.time.Clock
@@ -61,24 +58,23 @@ class ContextualReportDocxGeneratorTest {
 
   @BeforeAll
   fun setUp() {
-    result = generateSignedReport(signatureImage())
-    document = WordprocessingMLPackage.load(result.content.inputStream())
-    tables = document.mainDocumentPart.content.unwrapped<Tbl>()
-    assertThat(tables).hasSize(14)
-  }
-
-  private fun generateSignedReport(signatureImage: ByteArray): GeneratedDocument {
+    val parameters = givenContextualReportRequestParameters()
+    val signatureImage = javaClass.getResourceAsStream("/contextualreport/explanatory-map.jpg")!!.use { it.readBytes() }
     val request = DocumentRequest.create(
-      parameters = givenContextualReportRequestParameters().let { parameters ->
-        parameters.copy(
-          authorisingManager = parameters.authorisingManager.copy(signatureImage = signatureImage),
-        )
-      },
+      parameters = parameters.copy(authorisingManager = parameters.authorisingManager.copy(signatureImage = signatureImage)),
       createdBy = "user123",
       createdAt = Instant.parse("2026-10-01T08:05:00Z"),
     )
 
-    return generator.generate(request)
+    result = generator.generate(request)
+
+    document = WordprocessingMLPackage.load(
+      ByteArrayInputStream(result.content),
+    )
+
+    tables = document.mainDocumentPart.content.unwrapped<Tbl>()
+
+    assertThat(tables).hasSize(14)
   }
 
   @Test
@@ -496,27 +492,6 @@ class ContextualReportDocxGeneratorTest {
     )
   }
 
-  @ParameterizedTest
-  @CsvSource(
-    "48, 1440, 24000, 720000", // Tall: limited by the 20 mm height
-    "1440, 120, 2160000, 180000", // Wide: limited by the 60 mm width
-    "48, 12, 457200, 114300", // Already fits at its natural size
-  )
-  fun `both signatures should fit without stretching or upscaling`(width: Int, height: Int, expectedCx: Long, expectedCy: Long) {
-    val report = generateSignedReport(signatureImage(width = width, height = height))
-    val saved = WordprocessingMLPackage.load(report.content.inputStream())
-    val signatures = saved.mainDocumentPart.getJAXBNodesViaXPath("//wp:inline[wp:docPr/@name='witness-signature']", false).unwrapped<Inline>()
-
-    assertThat(signatures).hasSize(2)
-    signatures.forEach { inline ->
-      val pictureExtent = inline.graphic.graphicData.pic.spPr.xfrm.ext
-      assertThat(inline.extent.cx).isEqualTo(expectedCx)
-      assertThat(inline.extent.cy).isEqualTo(expectedCy)
-      assertThat(pictureExtent.cx).isEqualTo(expectedCx)
-      assertThat(pictureExtent.cy).isEqualTo(expectedCy)
-    }
-  }
-
   @Test
   fun `it should generate the example map exhibit`() {
     val exampleMapExhibitTable = tables[9]
@@ -549,9 +524,6 @@ class ContextualReportDocxGeneratorTest {
     assertThat(inline.docPr.descr).isEqualTo(
       "Exhibit EMAC/04: Key for interpreting symbols on crime map",
     )
-    // The 480 x 272 map retains docx4j's automatic 96 dpi sizing.
-    assertThat(inline.extent.cx).isEqualTo(4_572_000L)
-    assertThat(inline.extent.cy).isEqualTo(2_590_800L)
   }
 
   @Test

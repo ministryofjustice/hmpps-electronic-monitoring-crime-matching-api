@@ -16,7 +16,6 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.adapter
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.application.dto.CreateContextualReportResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.DocumentRequestStore
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.ContextualReportRequestParameters
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.fixtures.signatureImage
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.fixtures.createHubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.wiremock.AlgorithmApiExtension
@@ -95,7 +94,7 @@ class ContextualReportControllerTest : IntegrationTestBase() {
           }
         }
       }
-      hubManagerRepo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = true)
+      val manager = hubManagerRepo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = true)
       algorithmApi.stubPositionSegments(
         deviceId = "1",
         startTime = start,
@@ -125,7 +124,7 @@ class ContextualReportControllerTest : IntegrationTestBase() {
       assertThat(request.crimeMatchingResultDeviceWearerId).isEqualTo(deviceWearerId)
       val documentRequest = requireNotNull(documentRequestStore.findById(UUID.fromString(response.documentRequestId)))
       val parameters = documentRequest.parameters as ContextualReportRequestParameters
-      assertThat(parameters.authorisingManager.signatureImage).isEqualTo(signatureImage())
+      assertThat(parameters.authorisingManager.signatureImage).isEqualTo(manager.signatureImage)
 
       // And the algorithm API should be called with the correct parameters
       algorithmApi.verify(

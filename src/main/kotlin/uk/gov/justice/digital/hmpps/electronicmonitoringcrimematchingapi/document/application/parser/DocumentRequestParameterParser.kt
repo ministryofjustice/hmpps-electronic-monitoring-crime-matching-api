@@ -7,26 +7,12 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.documen
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.DocumentRequestParameters
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.DocumentType
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.ContextualReportRequestParameters
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.SignatureImageFormat
 
 @Component
 class DocumentRequestParameterParser(
   private val objectMapper: ObjectMapper,
 ) {
   fun parse(
-    type: DocumentType,
-    parameters: Map<String, Any>,
-  ): DocumentRequestParameters = deserialize(type, parameters).also { parsed ->
-    if (parsed is ContextualReportRequestParameters) {
-      val signature = parsed.authorisingManager.signatureImage
-      if (signature != null && SignatureImageFormat.fromContent(signature) == null) {
-        throw InvalidRequestException("'authorisingManager.signatureImage' must be ${SignatureImageFormat.REQUIREMENTS}")
-      }
-    }
-  }
-
-  // Stored requests predate signature validation and must remain readable without decoding their images again.
-  internal fun deserialize(
     type: DocumentType,
     parameters: Map<String, Any>,
   ): DocumentRequestParameters = try {

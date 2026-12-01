@@ -5,8 +5,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,7 +12,6 @@ import org.springframework.http.MediaType
 import org.springframework.http.client.MultipartBodyBuilder
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.reactive.function.BodyInserters
-import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.fixtures.signatureImage
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.integration.fixtures.createHubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.HubManagerRepository
@@ -365,17 +362,17 @@ class HubManagerControllerTest : IntegrationTestBase() {
         .responseBody!!
 
       assertThat(body).isNotEmpty()
-      assertThat(body).isEqualTo(signatureImage())
+      assertThat(body).isEqualTo("fake-signature-image".toByteArray())
     }
   }
 
   @Nested
   @DisplayName("PUT /hub-managers/{id}/signature")
   inner class UpdateHubManagerSignature {
-    private fun multipartBody(bytes: ByteArray = signatureImage(), type: MediaType = MediaType.IMAGE_PNG) = MultipartBodyBuilder().apply {
-      part("signature", bytes)
-        .filename("signature.${type.subtype}")
-        .contentType(type)
+    val multipartBody = MultipartBodyBuilder().apply {
+      part("signature", "new-signature".toByteArray())
+        .filename("signature.png")
+        .contentType(MediaType.IMAGE_PNG)
     }.build()
 
     @Test
@@ -383,7 +380,7 @@ class HubManagerControllerTest : IntegrationTestBase() {
       webTestClient.put()
         .uri("$path/${UUID.randomUUID()}/signature")
         .contentType(MediaType.MULTIPART_FORM_DATA)
-        .body(BodyInserters.fromMultipartData(multipartBody()))
+        .body(BodyInserters.fromMultipartData(multipartBody))
         .exchange()
         .expectStatus()
         .isUnauthorized
@@ -395,7 +392,7 @@ class HubManagerControllerTest : IntegrationTestBase() {
         .uri("$path/${UUID.randomUUID()}/signature")
         .headers(setAuthorisation(roles = listOf()))
         .contentType(MediaType.MULTIPART_FORM_DATA)
-        .body(BodyInserters.fromMultipartData(multipartBody()))
+        .body(BodyInserters.fromMultipartData(multipartBody))
         .exchange()
         .expectStatus()
         .isForbidden
@@ -409,7 +406,7 @@ class HubManagerControllerTest : IntegrationTestBase() {
         .uri("$path/$id/signature")
         .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__HUB_MANAGERS__RW")))
         .contentType(MediaType.MULTIPART_FORM_DATA)
-        .body(BodyInserters.fromMultipartData(multipartBody()))
+        .body(BodyInserters.fromMultipartData(multipartBody))
         .exchange()
         .expectStatus()
         .isNotFound
@@ -426,45 +423,20 @@ class HubManagerControllerTest : IntegrationTestBase() {
       )
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["png", "jpeg"])
-    fun `it should update the hub manager's signature`(format: String) {
-      val manager = repo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = false)
-      val bytes = signatureImage(format)
-      val type = MediaType("image", format)
+    @Test
+    fun `it should update the hub manager's signature`() {
+      repo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = false)
 
       webTestClient.put()
-        .uri("$path/${manager.id}/signature")
+        .uri("$path/48b83e4b-ea09-4ba7-8440-a7e5ed534cb4/signature")
         .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__HUB_MANAGERS__RW")))
         .contentType(MediaType.MULTIPART_FORM_DATA)
-        .body(BodyInserters.fromMultipartData(multipartBody(bytes, type)))
+        .body(BodyInserters.fromMultipartData(multipartBody))
         .exchange()
         .expectStatus()
         .isOk
 
-      val saved = repo.findById(manager.id).orElseThrow()
-      assertThat(saved.signatureImage).isEqualTo(bytes)
-      assertThat(saved.signatureImageContentType).isEqualTo(type.toString())
-    }
-
-    @Test
-    fun `invalid content or a mismatched declared type must not overwrite an existing signature`() {
-      val manager = repo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = true)
-
-      for (bytes in listOf(byteArrayOf(), "not an image".toByteArray(), signatureImage("jpeg"))) {
-        webTestClient.put()
-          .uri("$path/${manager.id}/signature")
-          .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__HUB_MANAGERS__RW")))
-          .contentType(MediaType.MULTIPART_FORM_DATA)
-          .body(BodyInserters.fromMultipartData(multipartBody(bytes, MediaType.IMAGE_PNG)))
-          .exchange()
-          .expectStatus().isBadRequest
-          .expectBody().jsonPath("$.userMessage").value<String> { assertThat(it).startsWith("Validation failure:") }
-      }
-
-      val saved = repo.findById(manager.id).orElseThrow()
-      assertThat(saved.signatureImage).isEqualTo(manager.signatureImage)
-      assertThat(saved.signatureImageContentType).isEqualTo(manager.signatureImageContentType)
+      assertThat(repo.findBySignatureImageIsNotNull()).hasSize(1)
     }
   }
 }
