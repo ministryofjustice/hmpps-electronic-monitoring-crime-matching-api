@@ -9,6 +9,8 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.Cre
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.entity.HubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.HubManagerRepository
 import java.util.UUID
+import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 
 @Service
 class HubManagerService(
@@ -39,10 +41,24 @@ class HubManagerService(
     }
 
     val manager = getHubManager(id)
+    val bytes = file.bytes
+    val actualType = detectImageContentType(bytes)
+    if (actualType != null && actualType != file.contentType) {
+      throw ValidationException("Signature image is $actualType but was declared as ${file.contentType}")
+    }
 
-    manager.signatureImage = file.bytes
+    manager.signatureImage = bytes
     manager.signatureImageContentType = file.contentType
 
     return repository.save(manager)
+  }
+
+  private fun detectImageContentType(bytes: ByteArray): String? = MemoryCacheImageInputStream(bytes.inputStream()).use { input ->
+    val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+    try {
+      reader.originatingProvider.mimeTypes.firstOrNull()
+    } finally {
+      reader.dispose()
+    }
   }
 }
