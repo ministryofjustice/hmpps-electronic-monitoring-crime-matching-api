@@ -1,7 +1,9 @@
 package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport
 
 import org.docx4j.jaxb.Context
+import org.docx4j.wml.BooleanDefaultTrue
 import org.docx4j.wml.CTBorder
+import org.docx4j.wml.P
 import org.docx4j.wml.STBorder
 import org.docx4j.wml.STShd
 import org.docx4j.wml.STTblLayoutType
@@ -60,11 +62,18 @@ class ReportTableBuilder {
 
   fun addHeader(
     table: Tbl,
-    content: List<Any>,
+    content: List<P>,
     columns: Int,
   ) {
     val row = factory.createTr()
     val tableWidth = table.tblPr.tblW.w.toLong()
+
+    content.forEach { paragraph ->
+      paragraph.pPr = (paragraph.pPr ?: factory.createPPr()).apply {
+        keepNext = BooleanDefaultTrue()
+        keepLines = BooleanDefaultTrue()
+      }
+    }
 
     row.content.add(
       createCell(
