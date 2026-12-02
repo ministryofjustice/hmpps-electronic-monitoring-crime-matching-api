@@ -36,19 +36,17 @@ class HubManagerService(
   }
 
   fun updateHubManagerSignature(id: UUID, file: MultipartFile): HubManager {
-    if (file.contentType !in listOf(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)) {
-      throw ValidationException("Invalid file type ${file.contentType}")
+    val bytes = file.bytes
+    val contentType = detectImageContentType(bytes)
+
+    if (contentType == null || contentType !in listOf(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)) {
+      throw ValidationException("Signature image has invalid file type ${file.contentType}, only PNG and JPEG are supported")
     }
 
     val manager = getHubManager(id)
-    val bytes = file.bytes
-    val actualType = detectImageContentType(bytes)
-    if (actualType != null && actualType != file.contentType) {
-      throw ValidationException("Signature image is $actualType but was declared as ${file.contentType}")
-    }
 
     manager.signatureImage = bytes
-    manager.signatureImageContentType = file.contentType
+    manager.signatureImageContentType = contentType
 
     return repository.save(manager)
   }

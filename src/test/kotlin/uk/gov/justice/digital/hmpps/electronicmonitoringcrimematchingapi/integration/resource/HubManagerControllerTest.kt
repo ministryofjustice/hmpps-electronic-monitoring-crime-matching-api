@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.skyscreamer.jsonassert.JSONAssert
 import org.skyscreamer.jsonassert.JSONCompareMode
@@ -453,25 +452,6 @@ class HubManagerControllerTest : IntegrationTestBase() {
       val saved = repo.findById(manager.id).orElseThrow()
       assertThat(saved.signatureImage).isEqualTo(bytes)
       assertThat(saved.signatureImageContentType).isEqualTo(type.toString())
-    }
-
-    @ParameterizedTest
-    @CsvSource("jpeg, png", "png, jpeg", "gif, png")
-    fun `it should reject a mismatched declared type without replacing the signature`(actual: String, declared: String) {
-      val manager = repo.createHubManager(id = "48b83e4b-ea09-4ba7-8440-a7e5ed534cb4", name = "test manager 1", occupation = "occupation 1", hasSignature = true)
-
-      webTestClient.put()
-        .uri("$path/${manager.id}/signature")
-        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__HUB_MANAGERS__RW")))
-        .contentType(MediaType.MULTIPART_FORM_DATA)
-        .body(BodyInserters.fromMultipartData(multipartBody(imageBytes(actual), MediaType("image", declared))))
-        .exchange()
-        .expectStatus().isBadRequest
-        .expectBody().jsonPath("$.developerMessage").isEqualTo("Signature image is image/$actual but was declared as image/$declared")
-
-      val saved = repo.findById(manager.id).orElseThrow()
-      assertThat(saved.signatureImage).isEqualTo(manager.signatureImage)
-      assertThat(saved.signatureImageContentType).isEqualTo(manager.signatureImageContentType)
     }
   }
 }
