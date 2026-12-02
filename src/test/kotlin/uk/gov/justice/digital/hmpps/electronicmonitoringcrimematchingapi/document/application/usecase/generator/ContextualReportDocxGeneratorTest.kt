@@ -438,8 +438,12 @@ class ContextualReportDocxGeneratorTest {
     val witnessDetails = rows[1].content.unwrapped<Tc>()
 
     assertThat(witnessDetails).hasSize(2)
-    assertThat(witnessDetails[0].text()).isEqualTo("Statement of: John Smith")
+    assertThat(witnessDetails[0].text()).isEqualTo("Statement Of: John Smith")
     assertThat(witnessDetails[1].text()).isEqualTo("Occupation: AC Hub Manager")
+    assertThat(witnessDetails.flatMap { it.content.unwrapped<P>() })
+      .allSatisfy { paragraph ->
+        assertThat(paragraph.content.unwrapped<R>()).allMatch { it.rPr?.b?.isVal == true }
+      }
 
     // And the declaration should be correct and contain the manager's details
     val declaration = rows[2].content.unwrapped<Tc>().single()
@@ -456,8 +460,8 @@ class ContextualReportDocxGeneratorTest {
         "I shall be liable to prosecution if I have willfully stated in it, anything that I know to be false or " +
         "do not believe to be true." +
         "Signature:" +
-        "Manager's name: John Smith" +
-        "Date: 01/10/2026" +
+        "John Smith" +
+        "Dated: 01/10/2026" +
         "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)" +
         "Address: 102 Petty France, Westminster, London, SW1H 9AJ",
     )
@@ -484,9 +488,9 @@ class ContextualReportDocxGeneratorTest {
         "Exhibit EMAC/06: Image of all locations for Jane Doe, between 01/10/2026 01:00 and 01/10/2026 01:00" +
         "Exhibit EMAC/07: Image of the locations for Jane Doe, between 01/10/2026 01:00 and 01/10/2026 01:00" +
         "Exhibit EMAC/08: Table of Jane Doe's locations, between 01/10/2026 01:00 and 01/10/2026 01:00" +
-        "Signature:" +
-        "Manager's name: John Smith" +
-        "Date: 01/10/2026" +
+        "SIGNATURE:" +
+        "John Smith" +
+        "DATE: 01/10/2026" +
         "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)" +
         "Address: 102 Petty France, Westminster, London, SW1H 9AJ",
     )
