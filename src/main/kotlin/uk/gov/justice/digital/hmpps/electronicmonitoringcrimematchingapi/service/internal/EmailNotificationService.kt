@@ -32,7 +32,7 @@ class EmailNotificationService(
   private val objectMapper: ObjectMapper,
 ) {
   companion object {
-    const val NUM_ERRORS_TO_DISPLAY_IN_EMAIL_BODY = 5
+    const val NUM_ERRORS_TO_DISPLAY_IN_EMAIL_BODY = 1000
     const val NOTIFY_EMAIL_REQUEST = "NOTIFY_EMAIL_REQUEST"
     const val MAX_EMAIL_ATTEMPTS = 3
   }
