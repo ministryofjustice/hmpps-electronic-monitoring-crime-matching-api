@@ -146,6 +146,7 @@ class HubManagerController(
   @Operation(
     tags = ["Hub Managers"],
     summary = "Update hub manager signature",
+    description = "The signature part must declare image/png or image/jpeg. A detected image format that does not match is rejected.",
   )
   @RequestMapping(
     method = [RequestMethod.PUT],
