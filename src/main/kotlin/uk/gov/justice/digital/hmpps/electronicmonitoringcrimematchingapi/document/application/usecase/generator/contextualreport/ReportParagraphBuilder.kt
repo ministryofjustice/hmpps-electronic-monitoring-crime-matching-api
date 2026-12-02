@@ -5,6 +5,13 @@ import org.docx4j.wml.BooleanDefaultTrue
 import org.docx4j.wml.HpsMeasure
 import org.docx4j.wml.JcEnumeration
 import org.docx4j.wml.P
+import org.docx4j.wml.UnderlineEnumeration
+
+data class ReportTextSegment(
+  val text: String,
+  val bold: Boolean = false,
+  val underlined: Boolean = false,
+)
 
 class ReportParagraphBuilder(
   private val keepWordsTogether: Boolean = false,
@@ -19,69 +26,92 @@ class ReportParagraphBuilder(
     fontSize: Int? = null,
     colour: String? = null,
     spacingAfter: Int = 0,
-  ): P {
-    // P = Paragraph
-    // PPr = Paragraph Properties
-    // Jc = Justification
-    // R = Run (of text)
-    // RPr = Run Properties
-    return factory.createP().apply {
-      pPr = factory.createPPr().apply {
-        if (keepWordsTogether) {
-          // Word's wordWrap=false allows mid-word breaks; true keeps words together.
-          wordWrap = BooleanDefaultTrue()
-          suppressAutoHyphens = BooleanDefaultTrue()
-        }
+  ): P = createParagraph(centred, spacingAfter).apply {
+    content.add(createRun(text, bold, fontSize, colour))
+  }
 
-        jc = factory.createJc().apply {
-          `val` = if (centred) JcEnumeration.CENTER else JcEnumeration.LEFT
-        }
-
-        spacing = factory.createPPrBaseSpacing().apply {
-          before = 0.toBigInteger()
-          after = spacingAfter.toBigInteger()
-        }
-      }
-
+  fun create(
+    segments: List<ReportTextSegment>,
+    spacingAfter: Int = 0,
+  ): P = createParagraph(centred = false, spacingAfter).apply {
+    segments.forEach { segment ->
       content.add(
-        factory.createR().apply {
-          rPr = factory.createRPr().apply {
-            font?.let {
-              rFonts = factory.createRFonts().apply {
-                ascii = it
-                hAnsi = it
-                eastAsia = it
-                cs = it
-              }
-            }
-            if (bold) {
-              b = BooleanDefaultTrue()
-            }
-            fontSize?.let {
-              sz = HpsMeasure().apply {
-                `val` = fontSize.toBigInteger()
-              }
-              szCs = HpsMeasure().apply {
-                `val` = fontSize.toBigInteger()
-              }
-            }
-            colour?.let {
-              color = factory.createColor().apply {
-                `val` = it
-              }
-            }
-          }
-
-          content.add(
-            factory.createText().apply {
-              value = text
-              if (text.startsWith(' ') || text.endsWith(' ')) {
-                space = "preserve"
-              }
-            },
-          )
-        },
+        createRun(
+          text = segment.text,
+          bold = segment.bold,
+          underlined = segment.underlined,
+        ),
       )
     }
+  }
+
+  private fun createParagraph(
+    centred: Boolean,
+    spacingAfter: Int,
+  ) = factory.createP().apply {
+    pPr = factory.createPPr().apply {
+      if (keepWordsTogether) {
+        // Word's wordWrap=false allows mid-word breaks; true keeps words together.
+        wordWrap = BooleanDefaultTrue()
+        suppressAutoHyphens = BooleanDefaultTrue()
+      }
+      jc = factory.createJc().apply {
+        `val` = if (centred) JcEnumeration.CENTER else JcEnumeration.LEFT
+      }
+
+      spacing = factory.createPPrBaseSpacing().apply {
+        before = 0.toBigInteger()
+        after = spacingAfter.toBigInteger()
+      }
+    }
+  }
+
+  private fun createRun(
+    text: String,
+    bold: Boolean = false,
+    fontSize: Int? = null,
+    colour: String? = null,
+    underlined: Boolean = false,
+  ) = factory.createR().apply {
+    rPr = factory.createRPr().apply {
+      if (bold) {
+        b = BooleanDefaultTrue()
+      }
+      if (underlined) {
+        u = factory.createU().apply {
+          `val` = UnderlineEnumeration.SINGLE
+        }
+      }
+      font?.let {
+        rFonts = factory.createRFonts().apply {
+          ascii = it
+          hAnsi = it
+          eastAsia = it
+          cs = it
+        }
+      }
+      fontSize?.let {
+        sz = HpsMeasure().apply {
+          `val` = it.toBigInteger()
+        }
+        szCs = HpsMeasure().apply {
+          `val` = it.toBigInteger()
+        }
+      }
+      colour?.let {
+        color = factory.createColor().apply {
+          `val` = it
+        }
+      }
+    }
+
+    content.add(
+      factory.createText().apply {
+        value = text
+        if (text.startsWith(' ') || text.endsWith(' ')) {
+          space = "preserve"
+        }
+      },
+    )
   }
 }
