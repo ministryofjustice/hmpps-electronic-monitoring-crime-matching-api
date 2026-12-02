@@ -47,6 +47,7 @@ class PositionTableExhibit(
   )
 
   private val positionCellPaddingHorizontal = 20L // 1pt leaves room for whole words at Arial Narrow 10.5.
+  private val descriptionCellPaddingHorizontal = 30L // 1.5pt provides a little more space from the cell borders.
 
   fun addTo(document: WordprocessingMLPackage) {
     val table = tableBuilder.create(width = config.contentWidth, columns = columns.size)
@@ -78,7 +79,7 @@ class PositionTableExhibit(
           )
         },
         backgroundColour = "62B3F5",
-        cellPaddingHorizontal = positionCellPaddingHorizontal,
+        cellPaddingHorizontal = descriptionCellPaddingHorizontal,
       )
     }
 

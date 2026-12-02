@@ -230,6 +230,8 @@ class ContextualReportDocxGeneratorTest {
     val minimumWordWidthsInPoints = listOf(47.0, 47.0, 47.0, 47.0, 50.0, 50.0, 61.0)
     assertThat(descriptionCells).hasSize(minimumWordWidthsInPoints.size)
     descriptionCells.forEachIndexed { index, cell ->
+      assertThat(cell.tcPr.tcMar.left.w).isEqualTo(BigInteger.valueOf(30))
+      assertThat(cell.tcPr.tcMar.right.w).isEqualTo(BigInteger.valueOf(30))
       val contentWidthInPoints = (cell.tcPr.tcW.w.toLong() - cell.tcPr.tcMar.left.w.toLong() - cell.tcPr.tcMar.right.w.toLong()) / 20.0
       assertThat(contentWidthInPoints).isGreaterThanOrEqualTo(minimumWordWidthsInPoints[index])
     }
