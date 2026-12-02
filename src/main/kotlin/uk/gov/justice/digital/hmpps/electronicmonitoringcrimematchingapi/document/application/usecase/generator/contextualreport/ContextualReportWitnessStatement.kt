@@ -96,7 +96,7 @@ class ContextualReportWitnessStatement(
     tableBuilder.addRow(
       table = table,
       cells = listOf(
-        declaration(),
+        declaration(document),
       ),
       columnSpan = 2,
     )
@@ -112,10 +112,10 @@ class ContextualReportWitnessStatement(
     document.mainDocumentPart.addObject(table)
   }
 
-  private fun declaration(): List<Any> = listOf(
+  private fun declaration(document: WordprocessingMLPackage): List<Any> = listOf(
     paragraphBuilder.create(declarationAge, spacingAfter = 120),
     paragraphBuilder.create(declarationText, spacingAfter = 120),
-  ) + signature()
+  ) + signature(document)
 
   private fun statement(
     document: WordprocessingMLPackage,
@@ -139,11 +139,16 @@ class ContextualReportWitnessStatement(
       ),
     )
 
-    addAll(signature())
+    addAll(signature(document))
   }
 
-  private fun signature() = listOf(
+  private fun signature(document: WordprocessingMLPackage) = listOfNotNull(
     paragraphBuilder.create("Signature:", spacingAfter = 120),
+    parameters.authorisingManager.signatureImage?.let { image ->
+      paragraphBuilder.create("").apply {
+        content.add(document.createImageRun(image, "witness-signature", "Witness signature"))
+      }
+    },
     paragraphBuilder.create("Manager's name: ${parameters.authorisingManager.name}", spacingAfter = 120),
     paragraphBuilder.create("Date: ${config.dateFormatter.format(createdAt)}", spacingAfter = 120),
     paragraphBuilder.create(
