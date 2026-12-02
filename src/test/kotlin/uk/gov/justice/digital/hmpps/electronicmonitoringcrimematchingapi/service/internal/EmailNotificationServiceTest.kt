@@ -235,7 +235,7 @@ class EmailNotificationServiceTest {
   fun `it should include a truncation message in partial ingestion emails when there are more errors than displayed`() {
     whenever(notifyProperties.enabled).thenReturn(true)
 
-    val errors = (1..7).map { i ->
+    val errors = (1..1002).map { i ->
       EmailAttachmentIngestionError(
         rowNumber = i.toLong(),
         crimeReference = "CRI0000000$i",
@@ -259,19 +259,16 @@ class EmailNotificationServiceTest {
     val uploadFile = JSONObject()
     val batchId = "batchId"
 
+    val expectedErrorSummary = (1..1000).joinToString("\n") { row ->
+      "Row $row: Field must be a valid Crime Type value (crimeTypeId)"
+    } + "\n...and 2 more errors"
+
     val personalisation = mapOf(
       "fileName" to "attachment.csv",
       "ingestionDate" to utcToday,
       "batchId" to batchId,
       "policeForce" to PoliceForce.METROPOLITAN.name,
-      "errorSummary" to """
-        Row 1: Field must be a valid Crime Type value (crimeTypeId)
-        Row 2: Field must be a valid Crime Type value (crimeTypeId)
-        Row 3: Field must be a valid Crime Type value (crimeTypeId)
-        Row 4: Field must be a valid Crime Type value (crimeTypeId)
-        Row 5: Field must be a valid Crime Type value (crimeTypeId)
-        ...and 2 more errors
-      """.trimIndent(),
+      "errorSummary" to expectedErrorSummary,
       "totalCount" to 10,
       "successCount" to 0,
       "failedCount" to 10,
@@ -318,7 +315,7 @@ class EmailNotificationServiceTest {
   fun `it should include a truncation message in error ingestion emails when there are more errors than displayed`() {
     whenever(notifyProperties.enabled).thenReturn(true)
 
-    val errors = (1..7).map { i ->
+    val errors = (1..1002).map { i ->
       EmailAttachmentIngestionError(
         rowNumber = i.toLong(),
         crimeReference = "CRI0000000$i",
@@ -342,19 +339,16 @@ class EmailNotificationServiceTest {
     val uploadFile = JSONObject()
     val batchId = "batchId"
 
+    val expectedErrorSummary = (1..1000).joinToString("\n") { row ->
+      "Row $row: Field must be a valid Crime Type value (crimeTypeId)"
+    } + "\n...and 2 more errors"
+
     val personalisation = mapOf(
       "fileName" to "attachment.csv",
       "ingestionDate" to utcToday,
       "batchId" to batchId,
       "policeForce" to PoliceForce.METROPOLITAN.name,
-      "errorSummary" to """
-        Row 1: Field must be a valid Crime Type value (crimeTypeId)
-        Row 2: Field must be a valid Crime Type value (crimeTypeId)
-        Row 3: Field must be a valid Crime Type value (crimeTypeId)
-        Row 4: Field must be a valid Crime Type value (crimeTypeId)
-        Row 5: Field must be a valid Crime Type value (crimeTypeId)
-        ...and 2 more errors
-      """.trimIndent(),
+      "errorSummary" to expectedErrorSummary,
       "totalCount" to 10,
       "successCount" to 0,
       "failedCount" to 10,

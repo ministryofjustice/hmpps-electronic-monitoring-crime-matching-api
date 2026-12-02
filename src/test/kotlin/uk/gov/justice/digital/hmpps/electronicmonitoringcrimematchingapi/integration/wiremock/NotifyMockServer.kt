@@ -7,6 +7,11 @@ import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import org.apache.commons.csv.CSVFormat
+import org.apache.commons.csv.CSVParser
+import org.assertj.core.api.Assertions.assertThat
+import org.json.JSONObject
+import java.util.Base64
 
 class NotifyMockServer : WireMockServer(WIREMOCK_PORT) {
   companion object {
@@ -49,4 +54,26 @@ class NotifyMockServer : WireMockServer(WIREMOCK_PORT) {
     postRequestedFor(urlEqualTo("/notify/v2/notifications/email"))
       .withRequestBody(matchingJsonPath("$.email_address", equalTo(address))),
   )
+
+  fun verifyCsvAttachment(address: String, expectedCsv: String) {
+    val requests = findAll(
+      postRequestedFor(urlEqualTo("/notify/v2/notifications/email"))
+        .withRequestBody(matchingJsonPath("$.email_address", equalTo(address))),
+    )
+    assertThat(requests).hasSize(1)
+
+    val attachment = JSONObject(requests.single().bodyAsString)
+      .getJSONObject("personalisation")
+      .getJSONObject("linkToFile")
+
+    val actualCsv = Base64.getDecoder()
+      .decode(attachment.getString("file"))
+      .toString(Charsets.UTF_8)
+
+    assertThat(csvRecords(actualCsv)).isEqualTo(csvRecords(expectedCsv))
+  }
+
+  private fun csvRecords(csv: String): List<List<String>> = CSVParser.parse(csv, CSVFormat.DEFAULT).use { parser ->
+    parser.records.map { it.toList() }
+  }
 }

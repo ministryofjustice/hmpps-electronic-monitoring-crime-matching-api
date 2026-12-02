@@ -30,6 +30,7 @@ class CrimeBatchCsvService {
   fun parseCsvFile(inputStream: InputStream): ParseResult {
     val crimes = mutableListOf<CrimeRecordRequest>()
     val errors = mutableListOf<EmailAttachmentIngestionError>()
+    val failedRecords = mutableListOf<List<String>>()
     var recordCount = 0
 
     CSVParser.parse(inputStream, Charsets.UTF_8, CSVFormat.DEFAULT).use { parser ->
@@ -40,12 +41,15 @@ class CrimeBatchCsvService {
         recordCount++
         when (val result = parseRecord(record, duplicateCrimeReferences)) {
           is ValidationResult.Success -> crimes.add(result.value)
-          is ValidationResult.Failure -> errors.addAll(result.errors)
+          is ValidationResult.Failure -> {
+            errors.addAll(result.errors)
+            failedRecords.add(record.toList())
+          }
         }
       }
     }
 
-    return ParseResult(recordCount, crimes, errors)
+    return ParseResult(recordCount, crimes, errors, failedRecords)
   }
 
   private fun parseRecord(record: CSVRecord, duplicateCrimeReferences: Set<String>): ValidationResult<CrimeRecordRequest> {
