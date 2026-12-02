@@ -13,7 +13,10 @@ data class ReportTextSegment(
   val underlined: Boolean = false,
 )
 
-class ReportParagraphBuilder {
+class ReportParagraphBuilder(
+  private val keepWordsTogether: Boolean = false,
+  private val font: String? = null,
+) {
   private val factory = Context.getWmlObjectFactory()
 
   fun create(
@@ -47,6 +50,11 @@ class ReportParagraphBuilder {
     spacingAfter: Int,
   ) = factory.createP().apply {
     pPr = factory.createPPr().apply {
+      if (keepWordsTogether) {
+        // Word's wordWrap=false allows mid-word breaks; true keeps words together.
+        wordWrap = BooleanDefaultTrue()
+        suppressAutoHyphens = BooleanDefaultTrue()
+      }
       jc = factory.createJc().apply {
         `val` = if (centred) JcEnumeration.CENTER else JcEnumeration.LEFT
       }
@@ -72,6 +80,14 @@ class ReportParagraphBuilder {
       if (underlined) {
         u = factory.createU().apply {
           `val` = UnderlineEnumeration.SINGLE
+        }
+      }
+      font?.let {
+        rFonts = factory.createRFonts().apply {
+          ascii = it
+          hAnsi = it
+          eastAsia = it
+          cs = it
         }
       }
       fontSize?.let {

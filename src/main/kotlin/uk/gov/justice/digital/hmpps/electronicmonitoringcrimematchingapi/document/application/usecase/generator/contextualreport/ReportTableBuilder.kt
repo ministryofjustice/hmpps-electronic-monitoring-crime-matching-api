@@ -98,6 +98,9 @@ class ReportTableBuilder {
   ) {
     val row = factory.createTr()
     val tableWidth = table.tblPr.tblW.w.toLong()
+    require(columnSpan > 0 && cells.size * columnSpan == table.tblGrid.gridCol.size) {
+      "Row cells must span all table columns"
+    }
 
     cells.forEach { content ->
       row.content.add(
