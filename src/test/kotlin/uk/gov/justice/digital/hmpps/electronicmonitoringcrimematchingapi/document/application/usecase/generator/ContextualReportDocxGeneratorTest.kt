@@ -19,6 +19,7 @@ import org.docx4j.wml.Tbl
 import org.docx4j.wml.Tc
 import org.docx4j.wml.Text
 import org.docx4j.wml.Tr
+import org.docx4j.wml.UnderlineEnumeration
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -438,8 +439,12 @@ class ContextualReportDocxGeneratorTest {
     val witnessDetails = rows[1].content.unwrapped<Tc>()
 
     assertThat(witnessDetails).hasSize(2)
-    assertThat(witnessDetails[0].text()).isEqualTo("Statement of: John Smith")
+    assertThat(witnessDetails[0].text()).isEqualTo("Statement Of: John Smith")
     assertThat(witnessDetails[1].text()).isEqualTo("Occupation: AC Hub Manager")
+    assertThat(witnessDetails.flatMap { it.content.unwrapped<P>() })
+      .allSatisfy { paragraph ->
+        assertThat(paragraph.content.unwrapped<R>()).allMatch { it.rPr?.b?.isVal == true }
+      }
 
     // And the declaration should be correct and contain the manager's details
     val declaration = rows[2].content.unwrapped<Tc>().single()
@@ -456,11 +461,25 @@ class ContextualReportDocxGeneratorTest {
         "I shall be liable to prosecution if I have willfully stated in it, anything that I know to be false or " +
         "do not believe to be true." +
         "Signature:" +
-        "Manager's name: John Smith" +
-        "Date: 01/10/2026" +
+        "John Smith" +
+        "Dated: 01/10/2026" +
         "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)" +
         "Address: 102 Petty France, Westminster, London, SW1H 9AJ",
     )
+    val declarationParagraphs = declaration.content.unwrapped<P>()
+    val ageRuns = declarationParagraphs[0].content.unwrapped<R>()
+    assertThat(ageRuns.single().rPr?.b?.isVal).isTrue()
+
+    val pageCountRuns = declarationParagraphs[1].content.unwrapped<R>()
+    assertThat(pageCountRuns.map { it.content.unwrapped<Text>().single().value }).containsExactly(
+      "This statement consisting of ",
+      Paginate.compute(document, null).pageCount.toString(),
+      " pages, signed by me, is true to the best of my knowledge and belief. I make it knowing that, if it is given in evidence, " +
+        "I shall be liable to prosecution if I have willfully stated in it, anything that I know to be false or do not believe to be true.",
+    )
+    assertThat(pageCountRuns.map { it.rPr?.b?.isVal == true }).containsExactly(false, true, false)
+
+    assertSignatureFormatting(declarationParagraphs.takeLast(4))
 
     // And the statement should be correct
     val statement = rows[3].content.unwrapped<Tc>().single()
@@ -484,12 +503,69 @@ class ContextualReportDocxGeneratorTest {
         "Exhibit EMAC/06: Image of all locations for Jane Doe, between 01/10/2026 01:00 and 01/10/2026 01:00" +
         "Exhibit EMAC/07: Image of the locations for Jane Doe, between 01/10/2026 01:00 and 01/10/2026 01:00" +
         "Exhibit EMAC/08: Table of Jane Doe's locations, between 01/10/2026 01:00 and 01/10/2026 01:00" +
-        "Signature:" +
-        "Manager's name: John Smith" +
-        "Date: 01/10/2026" +
+        "SIGNATURE:" +
+        "John Smith" +
+        "DATE: 01/10/2026" +
         "Email: mojacquisitivecrimehub@justice.gov.uk (preferred communication method)" +
         "Address: 102 Petty France, Westminster, London, SW1H 9AJ",
     )
+    val statementParagraphs = statement.content.unwrapped<P>()
+    val descriptionRuns = statementParagraphs[1].content.unwrapped<R>()
+    assertThat(descriptionRuns.map { it.content.unwrapped<Text>().single().value }).containsExactly(
+      "Further to the statement dated 01/09/2026 regarding an allegation of Robbery (Crime Reference No. ",
+      "123456789",
+      "). On ",
+      "03/10/2026",
+      " the EMAC Hub received a request in connection with the above investigation for movement data for Jane Doe, 01/01/1990. " +
+        "The request required the following:",
+    )
+    assertThat(descriptionRuns.map { it.rPr?.b?.isVal == true }).containsExactly(
+      false,
+      true,
+      false,
+      true,
+      false,
+    )
+
+    val signatureHeading = statementParagraphs.single { paragraph ->
+      paragraph.content.unwrapped<R>().any { run ->
+        run.content.unwrapped<Text>().any { it.value == "SIGNATURE:" }
+      }
+    }
+    val signatureHeadingRun = signatureHeading.content.unwrapped<R>().single()
+    assertThat(signatureHeadingRun.rPr?.b?.isVal).isTrue()
+    assertSignatureFormatting(statementParagraphs.takeLast(4), statementSignature = true)
+  }
+
+  private fun assertSignatureFormatting(
+    signatureParagraphs: List<P>,
+    statementSignature: Boolean = false,
+  ) {
+    val managerNameRuns = signatureParagraphs[0].content.unwrapped<R>()
+    assertThat(managerNameRuns.single().content.unwrapped<Text>().single().value).isEqualTo("John Smith")
+    assertThat(managerNameRuns.single().rPr?.b?.isVal).isTrue()
+
+    val datedRuns = signatureParagraphs[1].content.unwrapped<R>()
+    assertThat(datedRuns.single().content.unwrapped<Text>().single().value).isEqualTo(
+      if (statementSignature) "DATE: 01/10/2026" else "Dated: 01/10/2026",
+    )
+    assertThat(datedRuns.single().rPr?.b?.isVal).isTrue()
+
+    val emailRuns = signatureParagraphs[2].content.unwrapped<R>()
+    assertThat(emailRuns.map { it.content.unwrapped<Text>().single().value }).containsExactly(
+      "Email: ",
+      "mojacquisitivecrimehub@justice.gov.uk",
+      " (preferred communication method)",
+    )
+    assertThat(emailRuns).allMatch { it.rPr?.b?.isVal == true }
+    assertThat(emailRuns[0].rPr?.u).isNull()
+    assertThat(emailRuns[1].rPr?.u?.`val`).isEqualTo(UnderlineEnumeration.SINGLE)
+    assertThat(emailRuns[2].rPr?.u).isNull()
+
+    val addressRuns = signatureParagraphs[3].content.unwrapped<R>()
+    assertThat(addressRuns.single().content.unwrapped<Text>().single().value)
+      .isEqualTo("Address: 102 Petty France, Westminster, London, SW1H 9AJ")
+    assertThat(addressRuns.single().rPr?.b?.isVal).isTrue()
   }
 
   @Test
