@@ -17,4 +17,5 @@ data class EmailIngestionOutcome(
   val records: List<CrimeRecordRequest> = emptyList(),
   val recordCount: Int = 0,
   val ingestionStatus: IngestionStatus,
+  val failedRecords: List<List<String>> = emptyList(),
 )

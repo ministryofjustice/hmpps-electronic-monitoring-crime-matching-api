@@ -131,6 +131,7 @@ class EmailListener(
         errors = parseResult.errors,
         emailData = emailData,
         records = parseResult.records,
+        failedRecords = parseResult.failedRecords,
         recordCount = parseResult.recordCount,
         ingestionStatus = status,
       )
@@ -141,6 +142,7 @@ class EmailListener(
       errors = parseResult.errors,
       recordCount = parseResult.recordCount,
       errorType = CrimeBatchEmailIngestionErrorType.ALL_RECORDS_FAILED,
+      failedRecords = parseResult.failedRecords,
       ingestionStatus = IngestionStatus.ERROR,
     )
   }

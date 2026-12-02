@@ -130,7 +130,11 @@ class CrimeBatchEmailIngestionServiceTest {
   fun `it should create a matching request and an email outbox request for PARTIAL outcomes`() {
     val attempt = givenIngestionAttemptWithAttachment()
     val record = givenCrimeRecordRequest(batchId = "MPS20260124")
-    val ingestionOutcome = givenIngestionOutcome(record = record, ingestionStatus = IngestionStatus.PARTIAL)
+    val ingestionOutcome = givenIngestionOutcome(
+      record = record,
+      ingestionStatus = IngestionStatus.PARTIAL,
+      failedRecords = listOf(listOf("failedRecord")),
+    )
     val crimeBatch = CrimeBatch(
       batchId = record.batchId,
       crimeBatchEmailAttachment = attempt.crimeBatchEmail!!.crimeBatchEmailAttachments.first(),
@@ -227,7 +231,7 @@ class CrimeBatchEmailIngestionServiceTest {
     crimeText = "Theft",
   )
 
-  private fun givenIngestionOutcome(record: CrimeRecordRequest, ingestionStatus: IngestionStatus) = EmailIngestionOutcome(
+  private fun givenIngestionOutcome(record: CrimeRecordRequest, ingestionStatus: IngestionStatus, failedRecords: List<List<String>> = emptyList()) = EmailIngestionOutcome(
     batchId = record.batchId,
     policeForce = record.policeForce,
     records = listOf(record),
@@ -239,5 +243,6 @@ class CrimeBatchEmailIngestionServiceTest {
       attachments = emptyList(),
     ),
     ingestionStatus = ingestionStatus,
+    failedRecords = failedRecords,
   )
 }

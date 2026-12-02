@@ -7,4 +7,5 @@ class ParseResult(
   val recordCount: Int,
   val records: List<CrimeRecordRequest>,
   val errors: List<EmailAttachmentIngestionError>,
+  val failedRecords: List<List<String>> = emptyList(),
 )

@@ -419,9 +419,14 @@ class EmailListenerTest : IntegrationTestBase() {
       ).counter()
       val countBefore = outcomeMetric.count()
 
+      val failedRow = createCsvRow(
+        crimeTypeId = "invalid",
+        crimeReference = "CRI00000002",
+      )
+
       val csvContent = listOf(
         createCsvRow(),
-        createCsvRow(crimeTypeId = "invalid", crimeReference = "CRI00000002"),
+        failedRow,
         createCsvRow(crimeReference = "CRI00000003"),
       ).joinToString("\n")
 
@@ -453,6 +458,14 @@ class EmailListenerTest : IntegrationTestBase() {
 
       // Check outcome metric was incremented
       assertThat(outcomeMetric.count()).isEqualTo(countBefore + 1)
+
+      // Verify csv attachment was sent to Notify with only the failed row
+      await().untilAsserted {
+        notifyMockServer.verifyCsvAttachment(
+          "shared-mailbox@email.com",
+          failedRow,
+        )
+      }
     }
 
     @Test
@@ -489,6 +502,14 @@ class EmailListenerTest : IntegrationTestBase() {
 
       // Check outcome metric was incremented
       assertThat(outcomeMetric.count()).isEqualTo(countBefore + 1)
+
+      // Verify csv attachment was sent to Notify with all failed rows
+      await().untilAsserted {
+        notifyMockServer.verifyCsvAttachment(
+          "shared-mailbox@email.com",
+          csvContent,
+        )
+      }
     }
 
     @Test

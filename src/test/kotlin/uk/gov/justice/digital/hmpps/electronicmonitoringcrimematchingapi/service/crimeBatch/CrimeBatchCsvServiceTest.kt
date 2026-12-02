@@ -50,6 +50,34 @@ class CrimeBatchCsvServiceTest {
     )
     assertThat(parseResult.errors).hasSize(0)
     assertThat(parseResult.recordCount).isEqualTo(1)
+    assertThat(parseResult.failedRecords).isEmpty()
+  }
+
+  @Test
+  fun `it should retain original failed fields once per row`() {
+    val invalidType = createCsvRow(crimeTypeId = " INVALID ", crimeReference = "invalid-type")
+    val invalidDate = createCsvRow(
+      crimeReference = "",
+      crimeDateTimeFrom = " invalid date ",
+      crimeText = "\"text, with \"\"quotes\"\"\nand a newline\"",
+    )
+    val input = listOf(invalidType, createCsvRow(), invalidDate).joinToString("\n")
+
+    val parseResult = service.parseCsvFile(input.byteInputStream())
+
+    assertThat(parseResult.recordCount).isEqualTo(3)
+    assertThat(parseResult.records).hasSize(1)
+    assertThat(parseResult.errors).hasSize(3)
+    assertThat(parseResult.failedRecords).isEqualTo(
+      listOf(
+        invalidType.split(","),
+        listOf(
+          "Metropolitan", "TOMV", "crimeDesc", "MPS20250126", "", " invalid date ",
+          "20250125083000", "", "", "54.732410000000002", "-1.38542", "WGS84",
+          "text, with \"quotes\"\nand a newline",
+        ),
+      ),
+    )
   }
 
   @Test
@@ -60,6 +88,7 @@ class CrimeBatchCsvServiceTest {
     assertThat(parseResult.records).hasSize(0)
     assertThat(parseResult.errors).hasSize(0)
     assertThat(parseResult.recordCount).isEqualTo(0)
+    assertThat(parseResult.failedRecords).isEmpty()
   }
 
   @Test
@@ -80,6 +109,7 @@ class CrimeBatchCsvServiceTest {
       ),
     )
     assertThat(parseResult.recordCount).isEqualTo(1)
+    assertThat(parseResult.failedRecords).isEqualTo(listOf(listOf("", "", "")))
   }
 
   @Test
@@ -100,6 +130,7 @@ class CrimeBatchCsvServiceTest {
       ),
     )
     assertThat(parseResult.recordCount).isEqualTo(1)
+    assertThat(parseResult.failedRecords).isEqualTo(listOf(List(14) { "" }))
   }
 
   @ParameterizedTest(name = "it should parse all valid police forces - {0} -> {1}")
