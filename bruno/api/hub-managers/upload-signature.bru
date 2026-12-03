@@ -1,0 +1,24 @@
+meta {
+  name: Upload signature with matching content type
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/hub-managers/{{hubManagerId}}/signature
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:multipart-form {
+  signature: @file(../src/main/resources/contextualreport/explanatory-map.jpg) @contentType(image/jpeg)
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.hasSignature: eq true
+}

@@ -15,6 +15,8 @@ import org.docx4j.wml.HeaderReference
 import org.docx4j.wml.JcEnumeration
 import org.docx4j.wml.P
 import org.docx4j.wml.R
+import org.docx4j.wml.STBorder
+import org.docx4j.wml.STVerticalJc
 import org.docx4j.wml.Tbl
 import org.docx4j.wml.Tc
 import org.docx4j.wml.Text
@@ -156,25 +158,83 @@ class ContextualReportDocxGeneratorTest {
   }
 
   @Test
-  fun `it should use Arial 11 for report text`() {
+  fun `it should use Arial 11 for report text outside exhibit tables`() {
     val normalStyle = document.mainDocumentPart.styleDefinitionsPart.getStyleById("Normal")
 
     assertThat(normalStyle.rPr.rFonts.ascii).isEqualTo("Arial")
     assertThat(normalStyle.rPr.sz.`val`).isEqualTo(BigInteger.valueOf(22))
     assertThat(normalStyle.rPr.szCs.`val`).isEqualTo(BigInteger.valueOf(22))
 
-    val positionTable = tables[10]
-      .content.unwrapped<Tr>()[1]
-      .content.unwrapped<Tc>().first()
-      .content.unwrapped<Tbl>().single()
+    val runs = tables.filterIndexed { index, _ -> index !in listOf(10, 13) }
+      .flatMap { it.textRuns() }
 
-    positionTable.content.unwrapped<Tr>()
-      .flatMap { it.content.unwrapped<Tc>() }
-      .flatMap { it.content.unwrapped<P>() }
-      .flatMap { it.content.unwrapped<R>() }
-      .forEach { run ->
-        assertThat(run.rPr.sz.`val`).isEqualTo(BigInteger.valueOf(22))
+    assertThat(runs).isNotEmpty.allSatisfy { run ->
+      assertThat(run.rPr?.rFonts?.ascii ?: normalStyle.rPr.rFonts.ascii).isEqualTo("Arial")
+      assertThat(run.rPr?.sz?.`val` ?: normalStyle.rPr.sz.`val`).isEqualTo(BigInteger.valueOf(22))
+      assertThat(run.rPr?.szCs?.`val` ?: normalStyle.rPr.szCs.`val`).isEqualTo(BigInteger.valueOf(22))
+    }
+  }
+
+  @Test
+  fun `it should use Arial Narrow 10 point 5 for all text inside explanatory and segment exhibit tables`() {
+    listOf(tables[10], tables[13]).forEach { table ->
+      assertThat(table.textRuns()).isNotEmpty.allSatisfy { run ->
+        assertThat(run.rPr.rFonts.ascii).isEqualTo("Arial Narrow")
+        assertThat(run.rPr.rFonts.hAnsi).isEqualTo("Arial Narrow")
+        assertThat(run.rPr.rFonts.eastAsia).isEqualTo("Arial Narrow")
+        assertThat(run.rPr.rFonts.cs).isEqualTo("Arial Narrow")
+        assertThat(run.rPr.sz.`val`).isEqualTo(BigInteger.valueOf(21))
+        assertThat(run.rPr.szCs.`val`).isEqualTo(BigInteger.valueOf(21))
       }
+    }
+  }
+
+  @Test
+  fun `it should prevent mid-word wrapping and automatic hyphenation in every exhibit table paragraph`() {
+    listOf(tables[10], tables[13]).forEach { table ->
+      assertThat(table.textParagraphs()).isNotEmpty.allSatisfy { paragraph ->
+        assertThat(paragraph.pPr.wordWrap.isVal).isTrue()
+        assertThat(paragraph.pPr.suppressAutoHyphens.isVal).isTrue()
+      }
+    }
+  }
+
+  @Test
+  fun `it should centre all exhibit table text horizontally and vertically`() {
+    listOf(tables[10], tables[13]).forEach { table ->
+      assertThat(table.textParagraphs()).isNotEmpty.allSatisfy { paragraph ->
+        assertThat(paragraph.pPr.jc.`val`).isEqualTo(JcEnumeration.CENTER)
+      }
+      assertThat(table.allCells()).isNotEmpty.allSatisfy { cell ->
+        assertThat(cell.tcPr.vAlign.`val`).isEqualTo(STVerticalJc.CENTER)
+      }
+    }
+  }
+
+  @Test
+  fun `it should leave word wrapping outside exhibit tables unchanged`() {
+    val paragraphs = tables.filterIndexed { index, _ -> index !in listOf(10, 13) }
+      .flatMap { it.textParagraphs() }
+
+    assertThat(paragraphs).isNotEmpty.allSatisfy { paragraph ->
+      assertThat(paragraph.pPr?.wordWrap).isNull()
+      assertThat(paragraph.pPr?.suppressAutoHyphens).isNull()
+    }
+  }
+
+  @Test
+  fun `it should leave enough space for whole words in every example description`() {
+    val descriptionCells = tables[10].content.unwrapped<Tr>()[1].content.unwrapped<Tc>()
+
+    // Longest words measured in Arial Narrow 10.5 bold, rounded up: Represents, consecutive, corresponding.
+    val minimumWordWidthsInPoints = listOf(47.0, 47.0, 47.0, 47.0, 50.0, 50.0, 61.0)
+    assertThat(descriptionCells).hasSize(minimumWordWidthsInPoints.size)
+    descriptionCells.forEachIndexed { index, cell ->
+      assertThat(cell.tcPr.tcMar.left.w).isEqualTo(BigInteger.valueOf(30))
+      assertThat(cell.tcPr.tcMar.right.w).isEqualTo(BigInteger.valueOf(30))
+      val contentWidthInPoints = (cell.tcPr.tcW.w.toLong() - cell.tcPr.tcMar.left.w.toLong() - cell.tcPr.tcMar.right.w.toLong()) / 20.0
+      assertThat(contentWidthInPoints).isGreaterThanOrEqualTo(minimumWordWidthsInPoints[index])
+    }
   }
 
   @Test
@@ -185,6 +245,61 @@ class ContextualReportDocxGeneratorTest {
       assertThat(table.tblPr.tblW.type).isEqualTo("dxa")
       assertThat(table.tblPr.tblW.w)
         .isEqualTo(BigInteger.valueOf(9026))
+    }
+  }
+
+  @Test
+  fun `it should use equal column widths in every explanatory and segment exhibit table row`() {
+    listOf(tables[10], tables[13]).forEach { positionTable ->
+      val columnWidths = positionTable.tblGrid.gridCol.map { it.w.toLong() }
+
+      assertThat(columnWidths).hasSize(7).containsOnly(1289L)
+      assertThat(positionTable.tblPr.tblW.w.toLong()).isEqualTo(9026L)
+
+      positionTable.content.unwrapped<Tr>().forEach { row ->
+        val cells = row.content.unwrapped<Tc>()
+        if (cells.size == 1) {
+          assertThat(cells.single().tcPr.gridSpan.`val`).isEqualTo(7.toBigInteger())
+          assertThat(cells.single().tcPr.tcW.w).isEqualTo(positionTable.tblPr.tblW.w)
+        } else {
+          assertThat(cells.map { it.tcPr.tcW.w.toLong() }).containsExactlyElementsOf(columnWidths)
+        }
+      }
+
+      val headerCells = positionTable.content.unwrapped<Tr>()
+        .map { it.content.unwrapped<Tc>() }
+        .single { it.first().text() == "DATE/TIME" }
+      val confidenceCell = headerCells[3]
+      val speedCell = headerCells[4]
+      fun contentWidthInPoints(cell: Tc): Double = (cell.tcPr.tcW.w.toLong() - cell.tcPr.tcMar.left.w.toLong() - cell.tcPr.tcMar.right.w.toLong()) / 20.0
+
+      // Arial Narrow 10.5 bold widths: CONFIDENCE 56.91pt, CONFIDENCE CIRCLE 91.34pt, SPEED 29.19pt.
+      assertThat(contentWidthInPoints(confidenceCell)).isGreaterThan(56.91).isLessThan(91.34)
+      assertThat(contentWidthInPoints(speedCell)).isGreaterThan(29.19)
+    }
+  }
+
+  @Test
+  fun `it should place exhibit content directly inside one black border`() {
+    listOf(tables[10], tables[13]).forEach { table ->
+      val borders = table.tblPr.tblBorders
+      assertThat(listOf(borders.top, borders.bottom, borders.left, borders.right, borders.insideH, borders.insideV))
+        .allSatisfy { border ->
+          assertThat(border.`val`).isEqualTo(STBorder.SINGLE)
+          assertThat(border.color).isEqualTo("000000")
+          assertThat(border.sz).isEqualTo(4.toBigInteger())
+        }
+
+      val cells = table.content.unwrapped<Tr>().flatMap { it.content.unwrapped<Tc>() }
+      assertThat(cells).isNotEmpty.allSatisfy { cell ->
+        assertThat(cell.content.unwrapped<Tbl>()).isEmpty()
+        assertThat(cell.content.unwrapped<P>()).hasSize(1)
+        assertThat(cell.text()).isNotBlank()
+      }
+
+      val titleCell = table.content.unwrapped<Tr>().first().content.unwrapped<Tc>().single()
+      assertThat(titleCell.tcPr.gridSpan.`val`).isEqualTo(7.toBigInteger())
+      assertThat(titleCell.tcPr.tcW.w).isEqualTo(table.tblPr.tblW.w)
     }
   }
 
@@ -535,8 +650,8 @@ class ContextualReportDocxGeneratorTest {
     val exampleTableExhibitTable = tables[10]
     val rows = exampleTableExhibitTable.content.unwrapped<Tr>()
 
-    // Then the table should have two rows
-    assertThat(rows).hasSize(2)
+    // The title, descriptions, headings and two positions share one table.
+    assertThat(rows).hasSize(5)
 
     // And the header should contain the artefact reference
     val header = rows[0].content.unwrapped<Tc>().single()
@@ -547,11 +662,7 @@ class ContextualReportDocxGeneratorTest {
     assertThat(header.content.unwrapped<P>().single().content.unwrapped<R>()).noneMatch { it.rPr?.b?.isVal == true }
     assertThat(header.tcPr.shd.fill).isEqualTo("D9D9D9")
 
-    // And the content should contain the example table
-    val content = rows[1].content.unwrapped<Tc>().single()
-    val positionTable = content.content.unwrapped<Tbl>().single()
-
-    val positionRows = positionTable.content.unwrapped<Tr>()
+    val positionRows = rows.drop(1)
     assertThat(positionRows).hasSize(4)
 
     // And the description row should contain the explanatory text
@@ -651,8 +762,8 @@ class ContextualReportDocxGeneratorTest {
     val firstTableExhibitTable = tables[13]
     val rows = firstTableExhibitTable.content.unwrapped<Tr>()
 
-    // Then the table should have two rows
-    assertThat(rows).hasSize(2)
+    // The title, headings, position and gap share one table.
+    assertThat(rows).hasSize(4)
 
     // And the header should contain the artefact reference
     val header = rows[0].content.unwrapped<Tc>().single()
@@ -661,11 +772,7 @@ class ContextualReportDocxGeneratorTest {
     )
     assertThat(header.tcPr.shd.fill).isEqualTo("D9D9D9")
 
-    // And the content should contain the example table
-    val content = rows[1].content.unwrapped<Tc>().single()
-    val positionTable = content.content.unwrapped<Tbl>().single()
-
-    val positionRows = positionTable.content.unwrapped<Tr>()
+    val positionRows = rows.drop(1)
     assertThat(positionRows).hasSize(3)
 
     // And the column headings should be correct
@@ -712,7 +819,7 @@ class ContextualReportDocxGeneratorTest {
     val third = second.copy(gpsDate = second.gpsDate.plusSeconds(60).plusMillis(1), sequenceNumber = 3)
     val fourth = first.copy(gpsDate = period.end.minusSeconds(300), sequenceNumber = 4)
     val parameters = fixture.copy(positionSegments = listOf(listOf(first, second, third), listOf(fourth)))
-    val config = ContextualReportConfig()
+    val config = ContextualReportConfig(exhibitTableFontSize = 18, exhibitTableFont = "Arial")
     val exhibits = WordprocessingMLPackage.createPackage()
     val renderer = FakeMapImageRenderer()
 
@@ -725,17 +832,18 @@ class ContextualReportDocxGeneratorTest {
       .containsExactlyElementsOf(parameters.positionSegments)
     assertThat(renderer.requests.map { it.viewportPaddingPx }).containsExactly(80, 80, 80)
 
-    fun unwrapTableRows(table: Tbl): List<String> {
-      val contentCell = table.content.unwrapped<Tr>().last().content.unwrapped<Tc>().single()
-      val positionTable = contentCell.content.unwrapped<Tbl>().single()
-      return positionTable.content.unwrapped<Tr>().drop(1).map { row ->
+    fun unwrapTableRows(positionTable: Tbl): List<String> {
+      assertThat(positionTable.tblGrid.gridCol.map { it.w.toLong() }).hasSize(7).containsOnly(1289L)
+      return positionTable.content.unwrapped<Tr>().drop(2).map { row ->
         val cells = row.content.unwrapped<Tc>()
         if (cells.size == 1) {
           val gapCell = cells.single()
           assertThat(gapCell.tcPr.gridSpan.`val`).isEqualTo(7.toBigInteger())
+          assertThat(gapCell.tcPr.tcW.w).isEqualTo(positionTable.tblPr.tblW.w)
           assertThat(gapCell.content.unwrapped<P>().single().pPr.jc.`val`).isEqualTo(JcEnumeration.CENTER)
         } else {
           assertThat(cells).hasSize(7)
+          assertThat(cells.map { it.tcPr.tcW.w.toLong() }).containsOnly(1289L)
         }
         cells.last().text() // Either the gap notice or the recorded sequence number.
       }
@@ -743,9 +851,23 @@ class ContextualReportDocxGeneratorTest {
 
     // And the table contains the expected "Missing GNSS" gap notices
     val exhibitTables = exhibits.mainDocumentPart.content.unwrapped<Tbl>()
-    val firstSegmentPositionTable = exhibitTables[4].content.unwrapped<Tr>().last()
-      .content.unwrapped<Tc>().single().content.unwrapped<Tbl>().single()
-    assertThat(firstSegmentPositionTable.content.unwrapped<Tr>()[2].content.unwrapped<Tc>().first().text())
+    listOf(exhibitTables[1], exhibitTables[4], exhibitTables[6]).forEach { table ->
+      assertThat(table.textParagraphs()).isNotEmpty.allSatisfy { paragraph ->
+        assertThat(paragraph.pPr.wordWrap.isVal).isTrue()
+        assertThat(paragraph.pPr.suppressAutoHyphens.isVal).isTrue()
+        assertThat(paragraph.pPr.jc.`val`).isEqualTo(JcEnumeration.CENTER)
+      }
+      assertThat(table.textRuns()).isNotEmpty.allSatisfy { run ->
+        assertThat(run.rPr.rFonts.ascii).isEqualTo("Arial")
+        assertThat(run.rPr.rFonts.hAnsi).isEqualTo("Arial")
+        assertThat(run.rPr.rFonts.eastAsia).isEqualTo("Arial")
+        assertThat(run.rPr.rFonts.cs).isEqualTo("Arial")
+        assertThat(run.rPr.sz.`val`).isEqualTo(BigInteger.valueOf(18))
+        assertThat(run.rPr.szCs.`val`).isEqualTo(BigInteger.valueOf(18))
+      }
+    }
+    val firstSegmentPositionTable = exhibitTables[4]
+    assertThat(firstSegmentPositionTable.content.unwrapped<Tr>()[3].content.unwrapped<Tc>().first().text())
       .isEqualTo("01/10/2026 00:00:37")
     val betweenSegments = "No GNSS data between 01/10/2026 00:02:37 and 01/10/2026 00:05:47"
     assertThat(unwrapTableRows(exhibitTables[4])).containsExactly(
@@ -762,6 +884,16 @@ class ContextualReportDocxGeneratorTest {
       "No GNSS data between 01/10/2026 00:05:47 and 01/10/2026 00:10:47",
     )
   }
+
+  private fun Tbl.textRuns(): List<R> = textParagraphs().flatMap { it.content.unwrapped<R>() }
+
+  private fun Tbl.textParagraphs(): List<P> = allCells().flatMap { it.content.unwrapped<P>() }
+
+  private fun Tbl.allCells(): List<Tc> = content.unwrapped<Tr>()
+    .flatMap { it.content.unwrapped<Tc>() }
+    .flatMap { cell ->
+      listOf(cell) + cell.content.unwrapped<Tbl>().flatMap { it.allCells() }
+    }
 
   private fun Tc.text(): String = content
     .unwrapped<P>()

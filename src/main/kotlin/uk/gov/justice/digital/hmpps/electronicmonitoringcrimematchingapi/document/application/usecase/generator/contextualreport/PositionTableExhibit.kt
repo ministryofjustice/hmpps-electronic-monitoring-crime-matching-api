@@ -1,7 +1,6 @@
 package uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.application.usecase.generator.contextualreport
 
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
-import org.docx4j.wml.STVerticalJc
 import org.docx4j.wml.Tbl
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.GnssGap
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.document.domain.contextualreport.Position
@@ -14,7 +13,7 @@ class PositionTableExhibit(
   private val gaps: Map<Int, GnssGap> = emptyMap(),
 ) {
   private val tableBuilder = ReportTableBuilder()
-  private val paragraphBuilder = ReportParagraphBuilder()
+  private val paragraphBuilder = ReportParagraphBuilder(keepWordsTogether = true, font = config.exhibitTableFont)
 
   private val columns = listOf(
     mapOf(
@@ -47,38 +46,24 @@ class PositionTableExhibit(
     ),
   )
 
-  private val nestedTablePadding = 100L
+  private val positionCellPaddingHorizontal = 20L // 1pt leaves room for whole words at Arial Narrow 10.5.
+  private val descriptionCellPaddingHorizontal = 30L // 1.5pt provides a little more space from the cell borders.
 
   fun addTo(document: WordprocessingMLPackage) {
-    val table = tableBuilder.create(width = config.contentWidth)
+    val table = tableBuilder.create(width = config.contentWidth, columns = columns.size)
 
     tableBuilder.addHeader(
       table = table,
-      content = listOf(paragraphBuilder.create(header)),
-      columns = 1,
+      content = listOf(paragraphBuilder.create(header, centred = true, fontSize = config.exhibitTableFontSize)),
+      columns = columns.size,
     )
 
-    tableBuilder.addRow(
-      table = table,
-      cells = listOf(
-        listOf(
-          createPositionTable(),
-          paragraphBuilder.create(""),
-        ),
-      ),
-      cellPaddingVertical = nestedTablePadding,
-      cellPaddingHorizontal = nestedTablePadding,
-    )
+    addPositionRows(table)
 
     document.mainDocumentPart.addObject(table)
   }
 
-  private fun createPositionTable(): Tbl {
-    val table = tableBuilder.create(
-      width = config.contentWidth - nestedTablePadding * 2,
-      columns = columns.size,
-    ) // Subtract padding from width
-
+  private fun addPositionRows(table: Tbl) {
     if (includeDescriptions) {
       tableBuilder.addRow(
         table = table,
@@ -88,13 +73,13 @@ class PositionTableExhibit(
               column["description"] ?: "",
               bold = true,
               centred = true,
-              fontSize = 22,
+              fontSize = config.exhibitTableFontSize,
               colour = "FFFFFF",
             ),
           )
         },
         backgroundColour = "62B3F5",
-        verticalAlign = STVerticalJc.TOP,
+        cellPaddingHorizontal = descriptionCellPaddingHorizontal,
       )
     }
 
@@ -106,13 +91,13 @@ class PositionTableExhibit(
             column["heading"] ?: "",
             bold = true,
             centred = true,
-            fontSize = 22,
+            fontSize = config.exhibitTableFontSize,
             colour = "FFFFFF",
           ),
         )
       },
       backgroundColour = "306DBF",
-      verticalAlign = STVerticalJc.TOP,
+      cellPaddingHorizontal = positionCellPaddingHorizontal,
     )
 
     positions.forEachIndexed { index, position ->
@@ -133,15 +118,15 @@ class PositionTableExhibit(
           listOf(
             paragraphBuilder.create(
               value,
-              fontSize = 22,
+              centred = true,
+              fontSize = config.exhibitTableFontSize,
             ),
           )
         },
+        cellPaddingHorizontal = positionCellPaddingHorizontal,
       )
     }
     gaps[positions.size]?.let { addGapRow(table, it) }
-
-    return table
   }
 
   private fun addGapRow(table: Tbl, gap: GnssGap) {
@@ -149,8 +134,17 @@ class PositionTableExhibit(
     val to = config.dateTimeWithSecondsFormatter.format(gap.end)
     tableBuilder.addRow(
       table = table,
-      cells = listOf(listOf(paragraphBuilder.create("No GNSS data between $from and $to", centred = true, fontSize = 22))),
+      cells = listOf(
+        listOf(
+          paragraphBuilder.create(
+            "No GNSS data between $from and $to",
+            centred = true,
+            fontSize = config.exhibitTableFontSize,
+          ),
+        ),
+      ),
       columnSpan = columns.size,
+      cellPaddingHorizontal = positionCellPaddingHorizontal,
     )
   }
 }

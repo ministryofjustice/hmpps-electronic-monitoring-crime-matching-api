@@ -9,6 +9,8 @@ import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.Cre
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.entity.HubManager
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.HubManagerRepository
 import java.util.UUID
+import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 
 @Service
 class HubManagerService(
@@ -34,15 +36,27 @@ class HubManagerService(
   }
 
   fun updateHubManagerSignature(id: UUID, file: MultipartFile): HubManager {
-    if (file.contentType !in listOf(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)) {
-      throw ValidationException("Invalid file type ${file.contentType}")
+    val bytes = file.bytes
+    val contentType = detectImageContentType(bytes)
+
+    if (contentType == null || contentType !in listOf(MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE)) {
+      throw ValidationException("Signature image has invalid file type ${file.contentType}, only PNG and JPEG are supported")
     }
 
     val manager = getHubManager(id)
 
-    manager.signatureImage = file.bytes
-    manager.signatureImageContentType = file.contentType
+    manager.signatureImage = bytes
+    manager.signatureImageContentType = contentType
 
     return repository.save(manager)
+  }
+
+  private fun detectImageContentType(bytes: ByteArray): String? = MemoryCacheImageInputStream(bytes.inputStream()).use { input ->
+    val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+    try {
+      reader.originatingProvider.mimeTypes.firstOrNull()
+    } finally {
+      reader.dispose()
+    }
   }
 }
