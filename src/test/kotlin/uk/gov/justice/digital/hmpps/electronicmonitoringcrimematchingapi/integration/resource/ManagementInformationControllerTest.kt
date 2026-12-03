@@ -1118,7 +1118,7 @@ class ManagementInformationControllerTest : IntegrationTestBase() {
             "data" : [ 
               {
                 "quarter" : "QTR 1 - 2025",
-                "batchIngestionDate" : "2025-01-01T00:00",
+                "batchIngestionDate" : "2025-01-01T00:00:00Z", 
                 "policeForceArea" : "Metropolitan",
                 "batchId" : "Batch1",
                 "crimeReference" : "crime1",
@@ -1196,7 +1196,7 @@ class ManagementInformationControllerTest : IntegrationTestBase() {
             "data" : [ 
               {
                 "quarter" : "QTR 1 - 2025",
-                "batchIngestionDate" : "2025-01-01T00:00",
+                "batchIngestionDate" : "2025-01-01T00:00:00Z",
                 "policeForceArea" : "Metropolitan",
                 "batchId" : "Batch1",
                 "crimeReference" : "crime1",
@@ -1317,7 +1317,7 @@ class ManagementInformationControllerTest : IntegrationTestBase() {
             "data" : [ 
               {
                 "quarter" : "QTR 1 - 2025",
-                "batchIngestionDate" : "2025-01-01T00:00",
+                "batchIngestionDate" : "2025-01-01T00:00:00Z",
                 "policeForceArea" : "Bedfordshire",
                 "batchId" : "Batch2",
                 "crimeReference" : "crime1",
