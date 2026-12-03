@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.CrimeMatchingDetailsResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.CrimeMatchingResultSummaryResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.CrimeSubmissionSummaryResponse
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.dto.FailedCrimeSubmissionResponse
@@ -130,6 +131,39 @@ class ManagementInformationController(
     page: Int? = null,
   ): ResponseEntity<PagedResponse<CrimeMatchingResultSummaryResponse>> {
     val results = managementInformationService.getCrimeMatchingResultSummary(
+      from = from,
+      to = to,
+      policeForceArea = policeForceArea,
+      page = page,
+      pageSize = 10,
+    )
+
+    return ResponseEntity.status(200).body(
+      PagedResponse(
+        results.content,
+        results.totalPages,
+        results.number,
+        results.size,
+      ),
+    )
+  }
+
+  @Operation(
+    tags = ["Management Information"],
+    summary = "Get crime matching details",
+  )
+  @GetMapping("/crime-matching-details")
+  fun getCrimeMatchingDetails(
+    @RequestParam(value = "from", required = false)
+    from: Instant? = null,
+    @RequestParam(value = "to", required = false)
+    to: Instant? = null,
+    @RequestParam(value = "policeForceArea", required = false)
+    policeForceArea: PoliceForce? = null,
+    @RequestParam(value = "page", required = false)
+    page: Int? = null,
+  ): ResponseEntity<PagedResponse<CrimeMatchingDetailsResponse>> {
+    val results = managementInformationService.getCrimeMatchingDetails(
       from = from,
       to = to,
       policeForceArea = policeForceArea,

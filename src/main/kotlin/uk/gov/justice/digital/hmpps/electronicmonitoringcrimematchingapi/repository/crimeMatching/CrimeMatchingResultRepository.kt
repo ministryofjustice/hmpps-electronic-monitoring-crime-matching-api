@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.model.entity.CrimeMatchingResult
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.projection.ContextualReportCrimeMatchingResultProjection
+import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.projection.CrimeMatchingDetailsProjection
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.projection.CrimeMatchingResultProjection
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.projection.CrimeMatchingResultSummaryProjection
 import uk.gov.justice.digital.hmpps.electronicmonitoringcrimematchingapi.repository.projection.ZeroPrecisionCrimeMatchProjection
@@ -202,4 +203,69 @@ interface CrimeMatchingResultRepository : JpaRepository<CrimeMatchingResult, UUI
     @Param("to") to: Instant?,
     pageable: Pageable,
   ): Page<CrimeMatchingResultSummaryProjection>
+
+  @Query(
+    value = """
+      SELECT
+        cb.created_at,
+        c.police_force_area,
+        cb.batch_id,
+        c.crime_reference,
+        cv.crime_type_id,
+        cv.crime_text,
+        cmrdw.identifier,
+        cmrdw.name
+      FROM crime c
+       JOIN crime_version cv
+          ON cv.crime_id = c.id
+       JOIN crime_matching_result cmr
+          ON cmr.crime_version_id = cv.id
+           AND cmr.crime_matching_run_id = (
+             SELECT r.id
+             FROM crime_matching_run r
+             WHERE r.crime_batch_id = cv.crime_batch_id
+             ORDER BY r.matching_ended DESC, r.id DESC
+             LIMIT 1
+           )
+     JOIN crime_matching_result_device_wearer cmrdw
+          ON cmrdw.crime_matching_result_id = cmr.id
+     JOIN crime_batch cb
+          ON cb.id = cv.crime_batch_id
+      WHERE
+          (CAST(:from AS timestamp) IS NULL OR cb.created_at >= :from)
+        AND (CAST(:to AS timestamp) IS NULL OR cb.created_at < :to)
+        AND (CAST(:policeForceArea AS VARCHAR) IS NULL OR c.police_force_area = :policeForceArea)
+      ORDER BY cb.created_at DESC, cb.id DESC, cmrdw.id DESC 
+    """,
+    countQuery = """
+      SELECT COUNT(*)
+      FROM crime c
+      JOIN crime_version cv
+        ON cv.crime_id = c.id
+      JOIN crime_matching_result cmr
+        ON cmr.crime_version_id = cv.id
+       AND cmr.crime_matching_run_id = (
+         SELECT r.id
+         FROM crime_matching_run r
+         WHERE r.crime_batch_id = cv.crime_batch_id
+         ORDER BY r.matching_ended DESC, r.id DESC
+         LIMIT 1
+       )
+      JOIN crime_matching_result_device_wearer cmrdw
+        ON cmrdw.crime_matching_result_id = cmr.id
+      JOIN crime_batch cb
+        ON cb.id = cv.crime_batch_id
+      WHERE
+          (CAST(:from AS timestamp) IS NULL OR cb.created_at >= :from)
+        AND (CAST(:to AS timestamp) IS NULL OR cb.created_at < :to)
+        AND (CAST(:policeForceArea AS VARCHAR) IS NULL OR c.police_force_area = :policeForceArea)
+    """,
+    nativeQuery = true,
+  )
+  fun findCrimeMatchingDetails(
+    @Param("policeForceArea") policeForceArea: String?,
+    @Param("from") from: Instant?,
+    @Param("to") to: Instant?,
+    pageable: Pageable,
+  ): Page<CrimeMatchingDetailsProjection>
 }

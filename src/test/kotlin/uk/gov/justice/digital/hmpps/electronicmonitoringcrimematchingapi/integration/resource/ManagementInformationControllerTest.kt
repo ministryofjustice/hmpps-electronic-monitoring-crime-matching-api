@@ -1047,6 +1047,347 @@ class ManagementInformationControllerTest : IntegrationTestBase() {
     }
   }
 
+  @Nested
+  @DisplayName("GET /management-information/crime-matching-details")
+  inner class GetCrimeMatchingDetails {
+    private val path = "/management-information/crime-matching-details"
+    private val pagedPath = "$path?page=0"
+
+    @Test
+    fun `it should return 401 if the request is not authenticated`() {
+      webTestClient.get()
+        .uri(path)
+        .exchange()
+        .expectStatus()
+        .isUnauthorized
+    }
+
+    @Test
+    fun `it should return a 403 if the client does not have a valid role`() {
+      webTestClient.get()
+        .uri(path)
+        .headers(setAuthorisation(roles = listOf()))
+        .exchange()
+        .expectStatus()
+        .isForbidden
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+      strings = [
+        "?policeForceArea=INVALID",
+        "?policeForceArea=UNKNOWN&from=invalid",
+        "?policeForceArea=UNKNOWN&to=invalid",
+      ],
+    )
+    fun `it should return 400 if the request filters are invalid`(query: String) {
+      webTestClient.get()
+        .uri("$path$query")
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isBadRequest
+    }
+
+    @Test
+    fun `it should return crime matching details when a crime match exists`() {
+      // Given a batch with a crime match
+      crimeMatchingFixtures.givenBatch(batchId = "Batch1") {
+        withCrime("crime1") {
+          withMatchingRun {
+            withMatchedDeviceWearer(deviceId = 1)
+          }
+        }
+      }
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri(pagedPath)
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then the response should contain the crime match details
+      JSONAssert.assertEquals(
+        """
+          {
+            "data" : [ 
+              {
+                "quarter" : "QTR 1 - 2025",
+                "batchIngestionDate" : "2025-01-01T00:00",
+                "policeForceArea" : "Metropolitan",
+                "batchId" : "Batch1",
+                "crimeReference" : "crime1",
+                "crimeType" : "Aggravated Burglary",
+                "crimeDescription" : "text",
+                "emsId" : "DEVWR0000001",
+                "fullName" : "name"
+              } 
+            ],
+            "pageCount" : 1,
+            "pageNumber" : 0,
+            "pageSize" : 10
+          }
+        """.trimIndent(),
+        body.toString(StandardCharsets.UTF_8),
+        JSONCompareMode.STRICT,
+      )
+    }
+
+    @Test
+    fun `it should return an empty list when no batches exist`() {
+      val body = webTestClient.get()
+        .uri(pagedPath)
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      JSONAssert.assertEquals(
+        """
+        {
+          "data": [],
+          "pageCount": 0,
+          "pageNumber": 0,
+          "pageSize": 10
+        }
+        """.trimIndent(),
+        body.toString(StandardCharsets.UTF_8),
+        JSONCompareMode.STRICT,
+      )
+    }
+
+    @Test
+    fun `it should return the latest crime matching details when multiple crime match runs exist for a batch`() {
+      // Given a batch with multiple crime match runs
+      crimeMatchingFixtures.givenBatch(batchId = "Batch1") {
+        withCrime("crime1") {
+          withMatchingRun {
+            withMatchedDeviceWearer(deviceId = 1)
+          }
+          withMatchingRun(matchingEnded = LocalDateTime.of(2025, 1, 1, 1, 10)) {
+            withMatchedDeviceWearer(name = "other name", deviceId = 2)
+          }
+        }
+      }
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri(pagedPath)
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then the response should contain the crime match details
+      JSONAssert.assertEquals(
+        """
+          {
+            "data" : [ 
+              {
+                "quarter" : "QTR 1 - 2025",
+                "batchIngestionDate" : "2025-01-01T00:00",
+                "policeForceArea" : "Metropolitan",
+                "batchId" : "Batch1",
+                "crimeReference" : "crime1",
+                "crimeType" : "Aggravated Burglary",
+                "crimeDescription" : "text",
+                "emsId" : "DEVWR0000001",
+                "fullName" : "other name"
+              } 
+            ],
+            "pageCount" : 1,
+            "pageNumber" : 0,
+            "pageSize" : 10
+          }
+        """.trimIndent(),
+        body.toString(StandardCharsets.UTF_8),
+        JSONCompareMode.STRICT,
+      )
+    }
+
+    @Test
+    fun `it should return every crime matching result detail if page is omitted`() {
+      // Given 11 matched device wearers
+      givenCrimeMatches(11)
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri(path)
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then all 11 matches should be returned
+      val response = objectMapper.readTree(body)
+      assertThat(response["data"].size()).isEqualTo(11)
+    }
+
+    @Test
+    fun `it should return the first 10 crime matching details if page is included`() {
+      // Given 11 matched device wearers
+      givenCrimeMatches(11)
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri(pagedPath)
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then all 11 matches should be returned
+      val response = objectMapper.readTree(body)
+      assertThat(response["data"].size()).isEqualTo(10)
+    }
+
+    @Test
+    fun `it should return the second page of crime matching details`() {
+      // Given 11 matched device wearers
+      givenCrimeMatches(11)
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri("$path?page=1")
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then all 11 matches should be returned
+      val response = objectMapper.readTree(body)
+      assertThat(response["data"].size()).isEqualTo(1)
+    }
+
+    @Test
+    fun `it should return the crime matching details only for the requested police force`() {
+      // Given a batch with a crime match
+      crimeMatchingFixtures.givenBatch(batchId = "Batch1") {
+        withCrime("crime1") {
+          withMatchingRun {
+            withMatchedDeviceWearer(deviceId = 1)
+          }
+        }
+      }
+
+      // And another batch with a crime matching result for a different police force
+      crimeMatchingFixtures.givenBatch(batchId = "Batch2", policeForce = PoliceForce.BEDFORDSHIRE) {
+        withCrime("crime1") {
+          withMatchingRun {
+            withMatchedDeviceWearer(deviceId = 2)
+          }
+        }
+      }
+
+      // When we request crime matching details
+      val body = webTestClient.get()
+        .uri("$pagedPath&policeForceArea=BEDFORDSHIRE")
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      // Then the response should contain the crime match details
+      JSONAssert.assertEquals(
+        """
+          {
+            "data" : [ 
+              {
+                "quarter" : "QTR 1 - 2025",
+                "batchIngestionDate" : "2025-01-01T00:00",
+                "policeForceArea" : "Bedfordshire",
+                "batchId" : "Batch2",
+                "crimeReference" : "crime1",
+                "crimeType" : "Aggravated Burglary",
+                "crimeDescription" : "text",
+                "emsId" : "DEVWR0000001",
+                "fullName" : "name"
+              } 
+            ],
+            "pageCount" : 1,
+            "pageNumber" : 0,
+            "pageSize" : 10
+          }
+        """.trimIndent(),
+        body.toString(StandardCharsets.UTF_8),
+        JSONCompareMode.STRICT,
+      )
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+      "&from=2025-01-01T00:00:00Z, Batch4|Batch3|Batch2",
+      "&to=2025-01-03T00:00:00Z, Batch3|Batch2|Batch1",
+      "&from=2025-01-01T00:00:00Z&to=2025-01-03T00:00:00Z, Batch3|Batch2",
+    )
+    fun `it should filter by crime batch created date including from and excluding to`(
+      query: String,
+      expectedBatchIds: String,
+    ) {
+      val dates = listOf(
+        "2024-12-31T00:00:00",
+        "2025-01-01T00:00:00",
+        "2025-01-02T00:00:00",
+        "2025-01-03T00:00:00",
+      )
+
+      dates.forEachIndexed { index, createdAt ->
+        crimeMatchingFixtures.givenBatch(
+          batchId = "Batch${index + 1}",
+          ingestionCreatedAt = LocalDateTime.parse(createdAt),
+        ) {
+          withCrime("crime1") {
+            withMatchingRun {
+              withMatchedDeviceWearer(deviceId = 1)
+            }
+          }
+        }
+      }
+
+      val body = webTestClient.get()
+        .uri("$pagedPath$query")
+        .headers(setAuthorisation(roles = listOf("ROLE_EM_CRIME_MATCHING__MI__RO")))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody()
+        .returnResult()
+        .responseBody!!
+
+      val response = objectMapper.readTree(body)
+      val actualBatchIds = response["data"].map { it["batchId"].asText() }
+
+      assertThat(actualBatchIds)
+        .containsExactlyElementsOf(expectedBatchIds.split("|"))
+      assertThat(response["pageCount"].asInt()).isEqualTo(1)
+      assertThat(response["pageNumber"].asInt()).isEqualTo(0)
+      assertThat(response["pageSize"].asInt()).isEqualTo(10)
+    }
+  }
+
   private fun givenCrimeMatches(count: Int) {
     crimeMatchingFixtures.givenBatch(batchId = "Batch1") {
       withCrime("crime1") {
